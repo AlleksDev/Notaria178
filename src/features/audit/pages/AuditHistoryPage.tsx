@@ -5,6 +5,7 @@ import { useAuditHistory } from '../hooks/useAuditHistory';
 import type { AuditLogAction } from '../types';
 import { GlobalSearch } from '../../../components/GlobalSearch';
 import { usePermissions } from '../../../hooks/usePermissions';
+import { describeBookAction } from '../bookActions';
 
 
 // Utility: format entity_id date from folio or created_at
@@ -36,7 +37,7 @@ const buildTarget = (item: AuditLogAction): string => {
 
   // For WORK entities, show folio + date
   if (item.entity === 'WORK') {
-    if (d?.folio) return `Folio #${d.folio} el ${dateStr}`;
+    if (d?.folio) return `Expediente ${d.folio} el ${dateStr}`;
     return `Trabajo el ${dateStr}`;
   }
 
@@ -49,7 +50,7 @@ const buildTarget = (item: AuditLogAction): string => {
 
   // Fallback: use details or nothing (never raw UUID)
   if (d?.name) return d.name;
-  if (d?.folio) return `Folio #${d.folio}`;
+  if (d?.folio) return `Expediente ${d.folio}`;
   return '';
 };
 
@@ -83,10 +84,14 @@ export default function AuditHistoryPage() {
         let colorType = item.action;
         const dateStr = formatDateShort(item.created_at);
 
-        if (item.action === 'STATUS_CHANGE' && item.json_details?.new_status) {
+        const bookAction = describeBookAction(item.action, item.json_details);
+        if (bookAction) {
+            displayAction = bookAction.action;
+            targetStr = bookAction.target;
+        } else if (item.action === 'STATUS_CHANGE' && item.json_details?.new_status) {
             const newStatus = item.json_details.new_status;
             colorType = newStatus;
-            const folio = item.json_details?.folio ? `Folio #${item.json_details.folio}` : 'trabajo';
+            const folio = item.json_details?.folio ? `expediente ${item.json_details.folio}` : 'trabajo';
             
             switch(newStatus) {
                 case 'APPROVED': displayAction = `aprobó ${folio}`; break;
@@ -97,17 +102,20 @@ export default function AuditHistoryPage() {
                 default: displayAction = `cambió el estado a ${newStatus.toLowerCase().replace(/_/g, ' ')}`;
             }
             targetStr = dateStr ? `el ${dateStr}` : '';
+            if (item.json_details.approved_without?.length) {
+                targetStr += ` sin: ${item.json_details.approved_without.join(', ')}`;
+            }
         } else if (item.action === 'CREATE') {
             if (item.entity === 'WORK') {
-                const folio = item.json_details?.folio ? `con Folio #${item.json_details.folio}` : '';
-                displayAction = `agregó trabajo ${folio} el ${dateStr}`;
+                const folio = item.json_details?.folio ? `con expediente ${item.json_details.folio}` : '';
+                displayAction = `agregó el trabajo ${folio} el ${dateStr}`;
                 targetStr = '';
             } else {
                 displayAction = 'agregó proyectista';
             }
         } else if (item.action === 'UPDATE') {
             if (item.entity === 'WORK') {
-                const folio = item.json_details?.new_folio ? `Folio #${item.json_details.new_folio}` : (item.json_details?.folio ? `Folio #${item.json_details.folio}` : 'trabajo');
+                const folio = item.json_details?.new_folio ? `expediente ${item.json_details.new_folio}` : (item.json_details?.folio ? `expediente ${item.json_details.folio}` : 'trabajo');
                 displayAction = `modificó ${folio}`;
                 targetStr = dateStr ? `el ${dateStr}` : '';
             } else {
@@ -117,31 +125,34 @@ export default function AuditHistoryPage() {
         } else if (item.action === 'DELETE') {
             displayAction = item.entity === 'USER' ? 'eliminó proyectista' : 'eliminó';
         } else if (item.action === 'COMMENT') {
-            const folio = item.json_details?.folio ? `Folio #${item.json_details.folio}` : 'escritura';
+            const folio = item.json_details?.folio ? `expediente ${item.json_details.folio}` : 'escritura';
             displayAction = `comentó en ${folio}`;
             targetStr = dateStr ? `el ${dateStr}` : '';
         } else if (item.action === 'LOGIN') {
             displayAction = 'inició sesión';
             targetStr = '';
         } else if (item.action === 'ASSIGN') {
-            const folio = item.json_details?.folio ? `Folio #${item.json_details.folio}` : 'un trabajo';
+            const folio = item.json_details?.folio ? `expediente ${item.json_details.folio}` : 'un trabajo';
             displayAction = `asignó ${folio} a ${item.json_details?.assigned_to || 'un proyectista'}`;
             targetStr = '';
         } else if (item.action === 'UNASSIGN') {
             displayAction = `removió de colaborador a ${item.json_details?.removed_user || 'un proyectista'}`;
             targetStr = '';
+        } else if (item.action === 'UPLOAD_FILE' || item.action === 'DELETE_FILE') {
+            displayAction = `${item.action === 'UPLOAD_FILE' ? 'subió' : 'quitó'} el archivo "${item.json_details?.document_name || ''}"`;
+            targetStr = item.json_details?.folio ? `Expediente ${item.json_details.folio}` : '';
         } else if (item.action === 'ADD_ACT') {
             displayAction = `asoció acto "${item.json_details?.act_name || ''}" al trabajo`;
-            targetStr = item.json_details?.folio ? `Folio #${item.json_details.folio}` : '';
+            targetStr = item.json_details?.folio ? `Expediente ${item.json_details.folio}` : '';
         } else if (item.action === 'REMOVE_ACT') {
             displayAction = `removió acto "${item.json_details?.act_name || ''}" del trabajo`;
-            targetStr = item.json_details?.folio ? `Folio #${item.json_details.folio}` : '';
+            targetStr = item.json_details?.folio ? `Expediente ${item.json_details.folio}` : '';
         } else if (item.action === 'ADD_REQUIREMENT') {
             displayAction = `agregó requisito "${item.json_details?.requirement_name || ''}" al trabajo`;
-            targetStr = item.json_details?.folio ? `Folio #${item.json_details.folio}` : '';
+            targetStr = item.json_details?.folio ? `Expediente ${item.json_details.folio}` : '';
         } else if (item.action === 'DELETE_REQUIREMENT') {
             displayAction = `eliminó requisito "${item.json_details?.requirement_name || ''}" del trabajo`;
-            targetStr = item.json_details?.folio ? `Folio #${item.json_details.folio}` : '';
+            targetStr = item.json_details?.folio ? `Expediente ${item.json_details.folio}` : '';
         }
 
         return {
@@ -159,6 +170,7 @@ export default function AuditHistoryPage() {
   // Colors mapping logic for User Actions
   const getUserActionColorDetails = (action: string) => {
     const act = action.toUpperCase();
+    if (act.includes('SEARCH')) return { tailwind: 'bg-[#0ea5e9]', hex: '#0ea5e9', label: 'Búsquedas' };
     if (act.includes('CREATE') || act.includes('ADD') || act.includes('AGREGA')) return { tailwind: 'bg-[#10B981]', hex: '#10B981', label: 'Agregado' };
     if (act.includes('DELETE') || act.includes('REMOVE') || act.includes('ELIMINA')) return { tailwind: 'bg-[#dc2626]', hex: '#dc2626', label: 'Eliminado' };
     if (act.includes('LOGIN') || act.includes('AUTH') || act.includes('INICIO')) return { tailwind: 'bg-[#8b5cf6]', hex: '#8b5cf6', label: 'Inicio de sesión' };
@@ -170,6 +182,8 @@ export default function AuditHistoryPage() {
   // Colors mapping logic for Work Actions
   const getWorkActionColorDetails = (action: string) => {
     const act = action.toUpperCase();
+    if (act.includes('CONSULT')) return { tailwind: 'bg-[#0ea5e9]', hex: '#0ea5e9', label: 'Consultas' };
+    if (act.includes('_BOOK')) return { tailwind: 'bg-[#7a1315]', hex: '#7a1315', label: 'Libros' };
     if (act.includes('CREATE') || act.includes('AGREGA')) return { tailwind: 'bg-[#10B981]', hex: '#10B981', label: 'Agregado' };
     if (act.includes('APPROVE') || act.includes('APROBA') || act.includes('APPROV')) return { tailwind: 'bg-[#10B981]', hex: '#10B981', label: 'Aprobado' };
     if (act.includes('COMMENT') || act.includes('COMENTA')) return { tailwind: 'bg-[#f59e0b]', hex: '#f59e0b', label: 'Comentarios' };
@@ -178,13 +192,14 @@ export default function AuditHistoryPage() {
     if (act.includes('UPDATE') || act.includes('MODIFY') || act.includes('EDITA') || act.includes('MODIFICA')) return { tailwind: 'bg-[#f59e0b]', hex: '#f59e0b', label: 'Modificado' };
     if (act.includes('ASSIGN') || act.includes('ASIGNA') || act.includes('UNASSIGN')) return { tailwind: 'bg-[#8b5cf6]', hex: '#8b5cf6', label: 'Asignado' };
     if (act.includes('ADD_ACT') || act.includes('REMOVE_ACT')) return { tailwind: 'bg-[#06b6d4]', hex: '#06b6d4', label: 'Actos' };
+    if (act.includes('_FILE')) return { tailwind: 'bg-[#0ea5e9]', hex: '#0ea5e9', label: 'Archivos' };
     if (act.includes('ADD_REQUIREMENT') || act.includes('DELETE_REQUIREMENT')) return { tailwind: 'bg-[#6366f1]', hex: '#6366f1', label: 'Requisitos' };
     
     return { tailwind: 'bg-gray-400', hex: '#9ca3af', label: 'Otros' };
   };
 
   const getDotColor = (type: string) => {
-    return activeTab === 'trabajos' ? getWorkActionColorDetails(type).tailwind : getUserActionColorDetails(type).tailwind;
+    return activeTab !== 'usuarios' ? getWorkActionColorDetails(type).tailwind : getUserActionColorDetails(type).tailwind;
   };
 
   // Map Pie Chart Data (User Actions)
@@ -287,6 +302,18 @@ export default function AuditHistoryPage() {
           >
             Acciones de trabajos
           </button>
+          {isAdmin && (
+            <button
+              onClick={() => setActiveTab('libros')}
+              className={`px-6 py-2.5 text-sm font-medium transition-colors border-l border-gray-200 ${
+                activeTab === 'libros'
+                  ? 'bg-[#3d3d3d] text-white shadow-sm'
+                  : 'bg-white text-gray-600 hover:bg-gray-50'
+              }`}
+            >
+              Libros
+            </button>
+          )}
         </div>
         
         <div className="relative">

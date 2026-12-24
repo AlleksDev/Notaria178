@@ -6,6 +6,7 @@ import { Input } from '../../../components/Input';
 import { useAuthStore } from '../../../store/authStore';
 import { loginRequest } from '../api/login';
 import { usePushNotifications } from '../../../hooks/usePushNotifications';
+import { NOTARIA_NAME } from '../../../config/brand';
 
 export const LoginForm = () => {
   const [email, setEmail] = useState('');
@@ -35,9 +36,9 @@ export const LoginForm = () => {
       
     } catch (err) {
       if (isAxiosError(err)) {
-        setError(
-          err.response?.data?.message || 'Error al conectar con el servidor. Verifica tus credenciales.'
-        );
+        const message: string =
+          err.response?.data?.error || 'No se pudo conectar con el servidor. Intenta de nuevo.';
+        setError(message.charAt(0).toUpperCase() + message.slice(1));
       } else {
         setError('Ocurrio un error inesperado al procesar la solicitud.');
       }
@@ -49,7 +50,7 @@ export const LoginForm = () => {
   return (
     <div className="w-full max-w-sm mx-auto">
       <p className="text-[12px] font-bold text-[#740A03] tracking-widest mb-8 uppercase">
-        Sistema de Gestión — Notaría 178
+        Sistema de Gestión — {NOTARIA_NAME}
       </p>
 
       <h1 className="text-3xl text-gray-900 mb-1">Acceso</h1>

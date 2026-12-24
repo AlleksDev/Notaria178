@@ -1,10 +1,14 @@
 import { Calendar, User } from 'lucide-react';
+import { bookName, num } from '../features/books/format';
+import type { BookEntry } from '../features/books/types';
 import type { WorkStatus, WorkActInfo, WorkCollaborator } from '../features/works/types';
+import { NOTARIA_NAME } from '../config/brand';
 
 const WORK_LOGO = '/work.svg';
 
 interface WorkCardProps {
   folio?: string;
+  book?: BookEntry;
   status: WorkStatus;
   createdAt: string;
   acts?: WorkActInfo[];
@@ -58,6 +62,7 @@ const formatDate = (dateStr: string) => {
 
 export const WorkCard = ({
   folio,
+  book,
   status,
   createdAt,
   acts,
@@ -91,7 +96,7 @@ export const WorkCard = ({
       <div className="flex items-center justify-center border-b border-[#D4D4D4]">
         <img
           src={WORK_LOGO}
-          alt="Notaría 178"
+          alt={NOTARIA_NAME}
           className="w-full object-contain"
           style={{ maxHeight: 200 }}
         />
@@ -112,9 +117,11 @@ export const WorkCard = ({
           </span>
         </div>
 
-        {/* Folio */}
+        {/* Número de escritura si ya está en un libro; si no, el expediente */}
         <p className="text-sm font-bold text-gray-800">
-          {folio ? `Escritura No. ${folio}` : 'Sin folio'}
+          {book?.deed_number
+            ? `Escritura ${num(book.deed_number)}, ${bookName(book.book_kind, book.book_number).toLowerCase()}`
+            : `Expediente ${folio || 'sin número'}`}
         </p>
 
         {isLoadingDetail ? (

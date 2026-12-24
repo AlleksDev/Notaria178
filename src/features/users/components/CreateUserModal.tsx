@@ -5,6 +5,8 @@ import { createUser } from '../api/usersApi';
 import type { CreateProyectistaRequest } from '../types';
 import { getBranches } from '../../branches/api/branchesApi';
 import type { Branch } from '../../branches/types';
+import { usePermissions } from '../../../hooks/usePermissions';
+import { useAuthStore } from '../../../store/authStore';
 
 interface CreateUserModalProps {
   isOpen: boolean;
@@ -23,6 +25,11 @@ export const CreateUserModal = ({
   onClose,
   onSuccess,
 }: CreateUserModalProps) => {
+  // El administrador local solo da de alta personal de su propia oficina.
+  const { isSuperAdmin } = usePermissions();
+  const ownBranchId = useAuthStore((s) => s.user?.branch_id);
+  const roleOptions = ROLE_OPTIONS.filter((opt) => isSuperAdmin || opt.value !== 'LOCAL_ADMIN');
+
   const [form, setForm] = useState<CreateProyectistaRequest>({
     full_name: '',
     email: '',
@@ -48,7 +55,13 @@ export const CreateUserModal = ({
       try {
         setIsLoadingBranches(true);
         const res = await getBranches();
-        setBranches(res.data || []);
+        const all = res.data || [];
+        if (isSuperAdmin) {
+          setBranches(all);
+        } else {
+          setBranches(all.filter((b) => b.id === ownBranchId));
+          setForm((prev) => ({ ...prev, branch_id: ownBranchId ?? '' }));
+        }
       } catch (err) {
         console.error('Error fetching branches:', err);
       } finally {
@@ -58,7 +71,7 @@ export const CreateUserModal = ({
     if (isOpen) {
       fetchBranches();
     }
-  }, [isOpen]);
+  }, [isOpen, isSuperAdmin, ownBranchId]);
 
   const isFormValid =
     form.full_name.trim() !== '' &&
@@ -84,8 +97,8 @@ export const CreateUserModal = ({
 
     if (!form.password) {
       newErrors.password = 'Este campo es obligatorio';
-    } else if (form.password.length < 6) {
-      newErrors.password = 'La contraseña debe tener al menos 6 caracteres';
+    } else if (form.password.length < 8) {
+      newErrors.password = 'La contraseña debe tener al menos 8 caracteres';
     }
 
     if (!confirmPassword) {
@@ -294,7 +307,7 @@ export const CreateUserModal = ({
                     errors.role ? inputErr : inputOk
                   }`}
                 >
-                  {ROLE_OPTIONS.map((opt) => (
+                  {roleOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
                     </option>
@@ -386,7 +399,7 @@ export const CreateUserModal = ({
                 value={form.password}
                 onChange={(e) => updateField('password', e.target.value)}
                 className={`${inputBase} pr-8 ${errors.password ? inputErr : inputOk}`}
-                placeholder="Mínimo 6 caracteres"
+                placeholder="Mínimo 8 caracteres"
                 autoComplete="new-password"
               />
               <button

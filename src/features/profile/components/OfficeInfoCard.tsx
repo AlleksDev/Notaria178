@@ -1,5 +1,5 @@
 import type { BranchInfo } from '../types';
-import { MapPin } from 'lucide-react';
+import { Building2, MapPin } from 'lucide-react';
 
 interface OfficeInfoCardProps {
   branch: BranchInfo | null;
@@ -10,20 +10,15 @@ export const OfficeInfoCard = ({ branch }: OfficeInfoCardProps) => {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Branch Image */}
+      {/* Office icon */}
       <div
         className={`rounded-xl overflow-hidden border-4 ${
           hasBranch ? 'border-primary' : 'border-gray-200'
         }`}
       >
-        <img
-          src={
-            branch?.image_url ||
-            'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&q=80&w=2069'
-          }
-          alt="Oficina"
-          className={`w-full h-52 object-cover ${!hasBranch ? 'sepia opacity-50' : ''}`}
-        />
+        <div className="flex h-52 w-full items-center justify-center bg-gray-50">
+          <Building2 className="h-16 w-16 text-gray-300" />
+        </div>
       </div>
 
       {/* Address Card or Empty State */}

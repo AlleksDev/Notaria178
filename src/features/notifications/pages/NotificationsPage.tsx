@@ -7,8 +7,7 @@ import { useAuthStore } from '../../../store/authStore';
 import { NotificationItem } from '../components/NotificationItem';
 import { GlobalSearch } from '../../../components/GlobalSearch';
 import { GlobalFilters } from '../../../components/GlobalFilters';
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+import { API_URL } from '../../../config/api';
 
 export const NotificationsPage = () => {
   const [loading, setLoading] = useState(true);

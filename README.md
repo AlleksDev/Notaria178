@@ -2,7 +2,7 @@
 
 SPA privada del sistema de gestion notarial de la Notaria 178.
 
-El frontend actual esta construido con React + TypeScript + Vite y consume la API de `Notaria178_API`. La app ya incluye dashboard, expedientes, catalogo de actos, usuarios, auditoria, perfil, centro de notificaciones, asistencia y comentarios en vivo por WebSocket. Tambien integra Firebase Cloud Messaging para push notifications en foreground y background.
+El frontend actual esta construido con React + TypeScript + Vite y consume la API de `Notaria178_API`. La app ya incluye dashboard, expedientes, libros del protocolo, buscador, catalogo de actos, usuarios, auditoria, perfil, centro de notificaciones, asistencia y comentarios en vivo por WebSocket. Tambien integra Firebase Cloud Messaging para push notifications en foreground y background.
 
 ## Nota de nomenclatura
 
@@ -19,9 +19,9 @@ Todo eso corresponde al catalogo de **oficinas**.
 
 - React `19.2.0`
 - TypeScript `5.9.x`
-- Vite `7.3.1`
+- Vite `7.3`
 - Tailwind CSS `4.2.1` via `@tailwindcss/vite`
-- React Router DOM `7.13.1`
+- React Router DOM `7.18`
 - Axios
 - Zustand para estado persistido
 - Recharts para dashboard
@@ -44,27 +44,21 @@ Por default Vite sirve la app en `http://localhost:5173`.
 
 ### Variables `.env`
 
-El `.env.example` actual incluye variables de Firebase:
+Todas son opcionales; copia `.env.example` como `.env`:
 
-```env
-VITE_FIREBASE_API_KEY=
-VITE_FIREBASE_AUTH_DOMAIN=
-VITE_FIREBASE_PROJECT_ID=
-VITE_FIREBASE_STORAGE_BUCKET=
-VITE_FIREBASE_MESSAGING_SENDER_ID=
-VITE_FIREBASE_APP_ID=
-VITE_FIREBASE_VAPID_KEY=
-```
+| Variable | Uso |
+| --- | --- |
+| `VITE_API_URL` | Dirección de la API. Default: `http://localhost:8080` al programar y `/api`, en la misma dirección de la página, ya instalada. |
+| `VITE_NOTARIA_NAME` | Nombre que se muestra en pantalla. Los logotipos son imágenes de `src/assets` y `public`. |
+| `VITE_FIREBASE_*` | Avisos del navegador. Sin ellas el sistema funciona igual, sin esos avisos. |
 
 ### API base y tiempo real
 
-Hay tres detalles importantes del estado actual del codigo:
+Toda la app toma la dirección de `src/config/api.ts`: `API_URL` para REST y `WS_URL` para los comentarios en vivo.
 
-1. `src/config/axios.ts` tiene la `baseURL` fija en `http://localhost:8080`.
-2. Algunos archivos tambien leen `VITE_API_URL`, pero si no existe caen al mismo `http://localhost:8080`.
-3. El hook de comentarios usa `ws://localhost:8080` como base para WebSocket.
+### Instalación
 
-En otras palabras: hoy la app esta pensada para correr localmente contra la API en `localhost:8080`.
+El `Dockerfile` compila la página y la sirve con Caddy, que pone el HTTPS y pasa `/api` a la API (`Caddyfile`). Se instala junto con ella desde `Notaria178_API`; los pasos están en su README.
 
 ### Firebase y Service Worker
 
@@ -89,11 +83,13 @@ src/
     attendance/
     audit/
     auth/
+    books/
     branches/
     clients/
     home/
     notifications/
     profile/
+    search/
     users/
     works/
   hooks/
@@ -132,6 +128,9 @@ Ademas existen capas compartidas:
 - `/home`
 - `/works`
 - `/works/:id`
+- `/buscador`
+- `/libros`
+- `/libros/:id`
 - `/proyectistas`
 - `/profile`
 - `/acts`
@@ -187,6 +186,23 @@ Incluye:
 - edicion de datos del cliente
 
 Tambien existe una pestana de historial, pero actualmente muestra placeholder de "proximamente disponible".
+
+### Libros
+
+- libros en uso y cerrados, con los folios que les quedan
+- escrituras aprobadas que esperan su lugar
+- abrir, editar, cerrar y volver a abrir un libro
+- apartar lugar, asentar con número y folios, corregir y quitar
+- lista de escrituras del libro e índice alfabético para imprimir
+
+El número interno del trabajo se muestra como **Expediente**, para no confundirlo con los folios del libro.
+
+### Buscador
+
+- por folio, número de escritura, personas y palabras dentro de los documentos
+- en todo el archivo o en un libro
+- abre el documento en la página donde está lo encontrado
+- quien no tiene permiso busca solo en lo suyo y puede pedirlo; el notario autoriza desde **Permisos**
 
 ### Catalogo de actos
 
@@ -334,7 +350,7 @@ La app usa varias estrategias al mismo tiempo:
 
 `CommentsSection` usa hooks de comentarios que se conectan a:
 
-- `ws://localhost:8080/ws/comments?token=<jwt>`
+- `WS_URL` + `/ws/comments`; el token va como subprotocolo, no en la direccion
 
 El flujo actual:
 

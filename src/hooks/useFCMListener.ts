@@ -1,7 +1,7 @@
 // src/hooks/useFCMListener.ts
 import { useEffect } from "react";
 import { onMessage } from "firebase/messaging";
-import { messaging } from "../config/firebase";
+import { getPushMessaging } from "../config/firebase";
 import { useAuthStore } from "../store/authStore";
 import { useNotificationStore } from "../store/notificationStore";
 
@@ -41,7 +41,7 @@ export const useFCMListener = (
   const { user } = useAuthStore();
 
   useEffect(() => {
-    const unsubscribe = onMessage(messaging, (payload: FCMPayload) => {
+    const handleMessage = (payload: FCMPayload) => {
       console.log("[FCM] Mensaje recibido en primer plano:", payload);
 
       playNotificationSound();
@@ -92,10 +92,17 @@ export const useFCMListener = (
           }
         }
       }
+    };
+
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+    getPushMessaging().then((messaging) => {
+      if (messaging && !cancelled) unsubscribe = onMessage(messaging, handleMessage);
     });
 
     return () => {
-      unsubscribe();
+      cancelled = true;
+      unsubscribe?.();
     };
   }, [addNotification, onNewComment, currentWorkId]);
 };

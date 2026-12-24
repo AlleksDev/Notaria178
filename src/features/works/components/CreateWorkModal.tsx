@@ -20,7 +20,12 @@ import { searchClients, createClient } from '../../clients/api';
 import { searchActs } from '../../acts/api';
 import { searchUsers } from '../../users/api/usersApi';
 import { useAuthStore } from '../../../store/authStore';
+import { apiErrorMessage } from '../../../utils/apiError';
+import { today } from '../../../utils/dateUtils';
 import { getBranches } from '../../branches/api/branchesApi';
+import { getBooks } from '../../books/api';
+import { bookName } from '../../books/format';
+import type { Book } from '../../books/types';
 import type { Client, CreateClientRequest } from '../../clients/types';
 import type { Act } from '../../acts/types';
 import type { Proyectista } from '../../users/types';
@@ -70,6 +75,7 @@ export const CreateWorkModal = ({
   const [folio, setFolio] = useState('');
   const [deadline, setDeadline] = useState('');
   const [branchId, setBranchId] = useState('');
+  const [bookId, setBookId] = useState('');
   const [mainDrafterId, setMainDrafterId] = useState('');
   const [selectedActIds, setSelectedActIds] = useState<string[]>([]);
 
@@ -82,6 +88,8 @@ export const CreateWorkModal = ({
 
   /* ── documents (pre‑upload) ── */
   const [files, setFiles] = useState<File[]>([]);
+  // El trabajo ya se creó, pero estos archivos no se subieron.
+  const [failedUploads, setFailedUploads] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   /* ── lookups ── */
@@ -89,6 +97,7 @@ export const CreateWorkModal = ({
   const [acts, setActs] = useState<Act[]>([]);
   const [drafters, setDrafters] = useState<Proyectista[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
+  const [openBooks, setOpenBooks] = useState<Book[]>([]);
   const [isLoadingLookups, setIsLoadingLookups] = useState(false);
   const [isLoadingDrafters, setIsLoadingDrafters] = useState(false);
   const [isCreatingClient, setIsCreatingClient] = useState(false);
@@ -115,6 +124,14 @@ export const CreateWorkModal = ({
     !!branchId &&
     !!folio.trim() &&
     !!deadline;
+
+  /* ── Libros abiertos: apartar lugar es opcional, así que un fallo aquí no estorba ── */
+  useEffect(() => {
+    if (!isOpen) return;
+    getBooks()
+      .then((books) => setOpenBooks(books.filter((b) => !b.closed_on)))
+      .catch(() => setOpenBooks([]));
+  }, [isOpen]);
 
   /* ── Fetch lookups on open ── */
   useEffect(() => {
@@ -148,6 +165,29 @@ export const CreateWorkModal = ({
       mounted = false;
     };
   }, [isOpen, user?.branch_id]);
+
+  /* ── Buscar clientes en el servidor: la lista inicial solo trae los más recientes ── */
+  useEffect(() => {
+    const term = clientSearch.trim();
+    if (!isOpen || term.length < 2) return;
+    let mounted = true;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await searchClients(term, 100);
+        if (!mounted) return;
+        setClients((prev) => {
+          const known = new Set(prev.map((c) => c.id));
+          return [...prev, ...(res.data ?? []).filter((c) => !known.has(c.id))];
+        });
+      } catch {
+        // se queda con los que ya estaban cargados
+      }
+    }, 300);
+    return () => {
+      mounted = false;
+      clearTimeout(timer);
+    };
+  }, [isOpen, clientSearch]);
 
   /* ── Close dropdowns on outside click ── */
   useEffect(() => {
@@ -202,8 +242,11 @@ export const CreateWorkModal = ({
       d.full_name.toLowerCase().includes(drafterSearch.toLowerCase())
   );
 
-  const filteredClients = clients.filter((c) =>
-    c.full_name.toLowerCase().includes(clientSearch.toLowerCase())
+  const clientTerm = clientSearch.trim().toLowerCase();
+  const filteredClients = clients.filter(
+    (c) =>
+      c.full_name.toLowerCase().includes(clientTerm) ||
+      c.rfc?.toLowerCase().includes(clientTerm)
   );
 
   /* ── Helpers ── */
@@ -261,25 +304,35 @@ export const CreateWorkModal = ({
         ...(mainDrafterId ? { main_drafter_id: mainDrafterId } : {}),
         folio: folio.trim(),
         deadline,
+        ...(bookId ? { book_id: bookId } : {}),
       });
 
       // Upload documents if any
       if (files.length > 0 && work?.id) {
-        await Promise.allSettled(
+        const uploads = await Promise.allSettled(
           files.map((file) => {
             const fd = new FormData();
             fd.append('file', file);
             fd.append('work_id', work.id);
             fd.append('category', 'CLIENT_REQUIREMENT');
+            fd.append('document_name', file.name);
             return api.post('/documents/upload', fd, {
               headers: { 'Content-Type': 'multipart/form-data' },
             });
           })
         );
+        const failed = uploads.flatMap((result, i) =>
+          result.status === 'rejected'
+            ? [`${files[i].name}: ${apiErrorMessage(result.reason, 'no se pudo subir')}`]
+            : []
+        );
+        if (failed.length > 0) {
+          setFailedUploads(failed);
+          return;
+        }
       }
 
-      resetForm();
-      onSuccess();
+      finish();
     } catch (err) {
       if (isAxiosError(err)) {
         setApiError(
@@ -293,10 +346,17 @@ export const CreateWorkModal = ({
     }
   };
 
+  const finish = () => {
+    resetForm();
+    onSuccess();
+  };
+
   const resetForm = () => {
+    setFailedUploads([]);
     setFolio('');
     setDeadline('');
     setBranchId(user?.branch_id ?? '');
+    setBookId('');
     setMainDrafterId('');
     setSelectedActIds([]);
     setClientId('');
@@ -391,6 +451,32 @@ export const CreateWorkModal = ({
     </div>
   );
 
+  if (failedUploads.length > 0) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center">
+        <div className="fixed inset-0 bg-black/50" />
+        <div role="alertdialog" aria-labelledby="failed-uploads-title" className="relative bg-white rounded-2xl shadow-xl w-full max-w-md mx-4 p-8">
+          <h2 id="failed-uploads-title" className="text-xl font-bold text-gray-800">
+            El trabajo se creó, pero faltan archivos
+          </h2>
+          <p className="mt-3 text-sm text-gray-600">Súbelos de nuevo desde el trabajo:</p>
+          <ul className="mt-3 max-h-48 overflow-y-auto list-disc pl-5 text-sm text-gray-700 break-words">
+            {failedUploads.map((item, i) => (
+              <li key={i}>{item}</li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={finish}
+            className="mt-6 w-full py-3 text-sm font-bold uppercase tracking-wider text-white bg-primary rounded-lg hover:bg-primary-hover transition-colors"
+          >
+            Entendido
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="fixed inset-0 bg-black/50" onClick={handleClose} />
@@ -434,7 +520,7 @@ export const CreateWorkModal = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5 mb-6">
             <div>
               <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">
-                Folio <span className="text-red-500">*</span>
+                Expediente <span className="text-red-500">*</span>
               </label>
               <input
                 type="text"
@@ -457,7 +543,7 @@ export const CreateWorkModal = ({
               <div className="relative">
                 <input
                   type="date"
-                  min={new Date().toISOString().split('T')[0]}
+                  min={today()}
                   value={deadline}
                   onChange={(e) => {
                     setDeadline(e.target.value);
@@ -502,6 +588,31 @@ export const CreateWorkModal = ({
               <p className="mt-1 text-xs text-red-500">{errors.branch}</p>
             )}
           </div>
+
+          {/* ═══════ LIBRO ═══════ */}
+          {openBooks.length > 0 && (
+            <div className="mb-6">
+              <label htmlFor="work-book" className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">
+                Libro
+              </label>
+              <div className="relative">
+                <select
+                  id="work-book"
+                  value={bookId}
+                  onChange={(e) => setBookId(e.target.value)}
+                  className={`${inputBase} appearance-none cursor-pointer pr-8 ${inputOk}`}
+                >
+                  <option value="">Sin libro por ahora</option>
+                  {openBooks.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {bookName(b.kind, b.number)}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="absolute right-0 top-3 w-4 h-4 text-gray-400 pointer-events-none" />
+              </div>
+            </div>
+          )}
 
           {/* ═══════ PROYECTISTA ASIGNADO ═══════ */}
           <div className="mb-6">
@@ -653,7 +764,7 @@ export const CreateWorkModal = ({
                           ? 'border-red-500'
                           : 'border-gray-200 focus:border-primary'
                       } bg-white`}
-                      placeholder="Buscar cliente existente..."
+                      placeholder="Buscar cliente por nombre o RFC..."
                     />
                     <Filter className="w-4 h-4 text-gray-400 absolute right-3 top-2.5" strokeWidth={1.5} />
                   </div>

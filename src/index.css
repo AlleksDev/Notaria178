@@ -75,3 +75,125 @@ html, body {
   scrollbar-width: thin;
   scrollbar-color: #c4c4c4 transparent;
 }
+
+/* ── Libros del protocolo ── */
+.cover {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 104px;
+  color: var(--color-gold);
+  background:
+    linear-gradient(90deg, rgb(0 0 0 / 0.28) 0 9px, rgb(255 255 255 / 0.12) 9px 10px, transparent 10px),
+    var(--color-primary);
+  box-shadow: inset 0 0 0 5px var(--color-primary), inset 0 0 0 6px rgb(226 198 124 / 0.55);
+}
+.cover-special {
+  background:
+    linear-gradient(90deg, rgb(0 0 0 / 0.28) 0 9px, rgb(255 255 255 / 0.12) 9px 10px, transparent 10px),
+    #2f3b37;
+  box-shadow: inset 0 0 0 5px #2f3b37, inset 0 0 0 6px rgb(226 198 124 / 0.55);
+}
+
+/* Librero: cada renglón de lomos descansa en su tabla. */
+.shelf {
+  --row: 208px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 5px;
+  width: fit-content;
+  min-width: min(100%, 340px);
+  max-width: 100%;
+  padding: 0 14px;
+  border-radius: 12px;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 calc(var(--row) - 14px), #cfc6b8 calc(var(--row) - 14px) calc(var(--row) - 4px), #b7ac9b calc(var(--row) - 4px) var(--row)),
+    #ebe7e0;
+}
+.shelf li {
+  display: flex;
+  align-items: flex-end;
+  height: var(--row);
+  padding-bottom: 14px;
+}
+.spine {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: 58px;
+  height: 172px;
+  padding: 16px 0;
+  border-radius: 3px 3px 1px 1px;
+  color: var(--color-gold);
+  text-align: center;
+  background:
+    linear-gradient(180deg, transparent 38px, rgb(226 198 124 / 0.75) 38px 40px, transparent 40px 82px, rgb(226 198 124 / 0.75) 82px 84px, transparent 84px),
+    linear-gradient(90deg, rgb(0 0 0 / 0.35), rgb(255 255 255 / 0.14) 28%, transparent 60%, rgb(0 0 0 / 0.3)),
+    var(--color-primary);
+  transition: translate 0.2s ease, box-shadow 0.2s ease;
+}
+.spine-special {
+  background:
+    linear-gradient(180deg, transparent 38px, rgb(226 198 124 / 0.75) 38px 40px, transparent 40px 82px, rgb(226 198 124 / 0.75) 82px 84px, transparent 84px),
+    linear-gradient(90deg, rgb(0 0 0 / 0.35), rgb(255 255 255 / 0.14) 28%, transparent 60%, rgb(0 0 0 / 0.3)),
+    #2f3b37;
+}
+.spine:hover,
+.spine:focus-visible {
+  translate: 0 -8px;
+  box-shadow: 0 10px 14px -6px rgb(0 0 0 / 0.4);
+}
+.spine-kind {
+  font-size: 11px;
+  line-height: 14px;
+}
+.spine-number {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 26px;
+}
+.spine-folios {
+  height: 72px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+  writing-mode: vertical-rl;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spine {
+    transition: none;
+  }
+}
+
+/* Lo encontrado por el buscador */
+mark {
+  padding: 0 2px;
+  border-radius: 2px;
+  color: inherit;
+  background: #f7e6b5;
+}
+
+/* Al imprimir sale solo el contenido, en todas las hojas que ocupe. */
+@media print {
+  html,
+  body,
+  #root {
+    height: auto;
+    background: #fff;
+  }
+  aside {
+    display: none !important;
+  }
+  #root > div,
+  main {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+}

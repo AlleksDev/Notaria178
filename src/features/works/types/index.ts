@@ -1,3 +1,5 @@
+import type { BookEntry, Party } from '../../books/types';
+
 export type WorkStatus =
   | 'PENDING'
   | 'IN_PROGRESS'
@@ -13,6 +15,7 @@ export interface Work {
   folio?: string;
   status: WorkStatus;
   deadline?: string;
+  book?: BookEntry;
   created_at: string;
   updated_at: string;
 }
@@ -63,6 +66,9 @@ export interface WorkDetail extends Work {
   client_info?: ClientInfo;
   branch_name?: string;
   main_drafter_name?: string;
+  parties: Party[];
+  /** El notario autorizó a consultarlo, no a cambiarlo. */
+  read_only: boolean;
 }
 
 export interface WorkDocument {
@@ -73,7 +79,8 @@ export interface WorkDocument {
   document_name: string;
   category: string;
   version: number;
-  file_path: string;
+  requirement_id?: string;
+  requirement_source?: string;
   created_at: string;
 }
 
@@ -109,6 +116,8 @@ export interface CreateWorkRequest {
   main_drafter_id?: string;
   folio?: string;
   deadline?: string;
+  /** Libro en el que se aparta su lugar. */
+  book_id?: string;
 }
 
 // ─── Tipos para comentarios en tiempo real ─────────────────────────────────

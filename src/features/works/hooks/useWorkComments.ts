@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuthStore } from '../../../store/authStore';
+import { WS_URL } from '../../../config/api';
 import type { WorkComment, WSMessage, CommentPayload, WSErrorPayload } from '../types';
 
-const WS_BASE_URL = 'ws://localhost:8080';
+// El token viaja como subprotocolo: en la URL quedaría escrito en los registros.
+const WS_PROTOCOL = 'notaria.token';
 
 interface UseWorkCommentsOptions {
   workId: string | null;
@@ -32,10 +34,11 @@ export const useWorkComments = ({ workId, enabled = true, onNewComment }: UseWor
 
     // Limpiar conexión previa si existe
     if (wsRef.current) {
+      wsRef.current.onclose = null;
       wsRef.current.close();
     }
 
-    const ws = new WebSocket(`${WS_BASE_URL}/ws/comments?token=${token}`);
+    const ws = new WebSocket(`${WS_URL}/ws/comments`, [WS_PROTOCOL, token]);
     wsRef.current = ws;
 
     ws.onopen = () => {
@@ -131,6 +134,8 @@ export const useWorkComments = ({ workId, enabled = true, onNewComment }: UseWor
       clearTimeout(reconnectTimeoutRef.current);
     }
     if (wsRef.current) {
+      // Este cierre es a propósito: que no intente reconectarse.
+      wsRef.current.onclose = null;
       // Abandonar sala antes de cerrar
       if (workId && wsRef.current.readyState === WebSocket.OPEN) {
         wsRef.current.send(

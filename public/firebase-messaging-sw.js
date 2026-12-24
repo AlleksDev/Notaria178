@@ -1,15 +1,8 @@
 importScripts('https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging-compat.js');
 
-// Configuracion de Firebase para notificaciones push
-firebase.initializeApp({
-  apiKey: "AIzaSyDIz68-fhGSXfnYWyF2LmscrZ56qYIQ1io",
-  authDomain: "notaria178-app.firebaseapp.com",
-  projectId: "notaria178-app",
-  storageBucket: "notaria178-app.firebasestorage.app",
-  messagingSenderId: "295585315794",
-  appId: "1:295585315794:web:469fc1223a0d6fda56e60b"
-});
+// La configuracion llega en la direccion con la que se registra (src/config/firebase.ts)
+firebase.initializeApp(Object.fromEntries(new URL(self.location.href).searchParams));
 
 const messaging = firebase.messaging();
 

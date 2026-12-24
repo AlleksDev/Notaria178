@@ -1,11 +1,9 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Plus,
-  Filter,
   ChevronLeft,
   ChevronRight,
-  ChevronDown,
 } from 'lucide-react';
 import { GlobalSearch } from '../../../components/GlobalSearch';
 import { GlobalFilters } from '../../../components/GlobalFilters';
@@ -21,20 +19,6 @@ import type { WorkStatus, WorkDetail } from '../types';
 const ITEMS_PER_PAGE = 8;
 
 type StatusTab = '' | 'APPROVED';
-
-type SearchMode = 'folio' | 'cliente' | 'proyectista';
-
-const SEARCH_MODE_CONFIG: Record<
-  SearchMode,
-  { label: string; placeholder: string }
-> = {
-  folio: { label: 'Folio', placeholder: 'Buscar por folio...' },
-  cliente: { label: 'Cliente', placeholder: 'Buscar por cliente...' },
-  proyectista: {
-    label: 'Proyectista',
-    placeholder: 'Buscar por proyectista...',
-  },
-};
 
 const STATUS_BADGES: {
   key: WorkStatus | 'ALL';
@@ -64,16 +48,13 @@ export const TrabajosPage = () => {
   const navigate = useNavigate();
   const { isAdmin } = usePermissions();
   const [searchTerm, setSearchTerm] = useState('');
-  const [searchMode, setSearchMode] = useState<SearchMode>('folio');
   const [statusTab, setStatusTab] = useState<StatusTab>('');
   const [statusBadge, setStatusBadge] = useState<WorkStatus | 'ALL'>('ALL');
   const [branchId, setBranchId] = useState('');
   const [timeframe, setTimeframe] = useState('all');
   const [sort, setSort] = useState('desc');
   const [currentPage, setCurrentPage] = useState(1);
-  const [filterOpen, setFilterOpen] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const filterRef = useRef<HTMLDivElement>(null);
 
   // Debounced search value
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -82,26 +63,12 @@ export const TrabajosPage = () => {
     return () => clearTimeout(t);
   }, [searchTerm]);
 
-  // Close filter dropdown on outside click
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (filterRef.current && !filterRef.current.contains(e.target as Node)) {
-        setFilterOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
-
   // Compute the effective status filter from tab + badge
   const effectiveStatus = (() => {
     if (statusTab === 'APPROVED') return 'APPROVED';
     if (statusBadge !== 'ALL') return statusBadge;
     return undefined;
   })();
-
-  // Only send `search` to API when mode is folio (API only supports folio search)
-  const apiSearch = searchMode === 'folio' && debouncedSearch ? debouncedSearch : undefined;
 
   const dateRange = timeframeToDateRange(timeframe);
 
@@ -112,7 +79,7 @@ export const TrabajosPage = () => {
     error,
     refetch,
   } = useWorks({
-    search: apiSearch,
+    search: debouncedSearch || undefined,
     status: effectiveStatus,
     branch_id: branchId || undefined,
     start_date: dateRange.start_date,
@@ -165,30 +132,6 @@ export const TrabajosPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [works]);
 
-  // Client-side filtering for non-folio search modes
-  const filteredWorks = (() => {
-    if (!debouncedSearch || searchMode === 'folio') return works;
-    const term = debouncedSearch.toLowerCase();
-    return works.filter((w) => {
-      const detail = detailCache[w.id];
-      if (!detail) return true; // still loading detail, keep visible
-      if (searchMode === 'cliente') {
-        // no client name in detail yet, keep all
-        return true;
-      }
-      if (searchMode === 'proyectista') {
-        const drafter = w.main_drafter_id
-          ? detail.collaborators?.find((c) => c.user_id === w.main_drafter_id)
-          : undefined;
-        if (drafter) return drafter.full_name.toLowerCase().includes(term);
-        return detail.collaborators?.some((c) =>
-          c.full_name.toLowerCase().includes(term)
-        );
-      }
-      return true;
-    });
-  })();
-
   const handleBranchChange = useCallback((val: string) => {
     setBranchId(val);
     setCurrentPage(1);
@@ -222,13 +165,6 @@ export const TrabajosPage = () => {
     refetchStats();
   }, [refetch, refetchStats]);
 
-  const handleSearchModeChange = (mode: SearchMode) => {
-    setSearchMode(mode);
-    setSearchTerm('');
-    setFilterOpen(false);
-    setCurrentPage(1);
-  };
-
   // Pagination
   const hasMore = total === ITEMS_PER_PAGE;
   const totalPages = hasMore ? currentPage + 1 : currentPage;
@@ -240,7 +176,7 @@ export const TrabajosPage = () => {
       <div className="flex flex-col sm:flex-row gap-4 items-center w-full">
         <div className="flex-1 w-full max-w-[500px]">
           <GlobalSearch
-            placeholder={SEARCH_MODE_CONFIG[searchMode].placeholder}
+            placeholder="Buscar por número, cliente o proyectista"
             value={searchTerm}
             onChange={(val) => {
               setSearchTerm(val);
@@ -289,36 +225,6 @@ export const TrabajosPage = () => {
           >
             Trabajos aprobados
           </button>
-        </div>
-
-        {/* Filter dropdown */}
-        <div className="relative" ref={filterRef}>
-          <button
-            onClick={() => setFilterOpen(!filterOpen)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors"
-          >
-            <Filter size={16} />
-            Buscar por: {SEARCH_MODE_CONFIG[searchMode].label}
-            <ChevronDown size={14} className={`transition-transform ${filterOpen ? 'rotate-180' : ''}`} />
-          </button>
-
-          {filterOpen && (
-            <div className="absolute top-full mt-2 left-0 w-52 bg-white border border-gray-100 rounded-xl shadow-lg z-50 py-1 overflow-hidden">
-              {(Object.keys(SEARCH_MODE_CONFIG) as SearchMode[]).map((mode) => (
-                <button
-                  key={mode}
-                  onClick={() => handleSearchModeChange(mode)}
-                  className={`w-full text-left px-4 py-2.5 text-sm hover:bg-gray-50 transition-colors ${
-                    searchMode === mode
-                      ? 'font-bold text-primary bg-primary/5'
-                      : 'text-gray-700 font-medium'
-                  }`}
-                >
-                  {SEARCH_MODE_CONFIG[mode].label}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
 
         <div className="ml-auto">
@@ -374,7 +280,7 @@ export const TrabajosPage = () => {
           </p>
           <p className="text-red-400 text-sm mt-1">{error.message}</p>
         </div>
-      ) : filteredWorks.length === 0 ? (
+      ) : works.length === 0 ? (
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-12 text-center">
           <p className="text-gray-500 text-lg font-medium">
             No se encontraron trabajos
@@ -385,7 +291,7 @@ export const TrabajosPage = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-          {filteredWorks.map((work) => {
+          {works.map((work) => {
             const detail = detailCache[work.id];
             const isDetailLoading = loadingDetails.has(work.id) && !detail;
 
@@ -393,6 +299,7 @@ export const TrabajosPage = () => {
               <WorkCard
                 key={work.id}
                 folio={work.folio}
+                book={work.book}
                 status={work.status}
                 createdAt={work.created_at}
                 mainDrafterId={work.main_drafter_id}
@@ -409,7 +316,7 @@ export const TrabajosPage = () => {
       )}
 
       {/* Pagination */}
-      {filteredWorks.length > 0 && (
+      {works.length > 0 && (
         <div className="flex items-center justify-center gap-2">
           <button
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}

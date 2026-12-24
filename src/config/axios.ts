@@ -1,8 +1,10 @@
 // src/config/axios.ts
 import axios from 'axios';
+import { endSession } from '../store/session';
+import { API_URL } from './api';
 
 export const api = axios.create({
-  baseURL: 'http://localhost:8080',
+  baseURL: API_URL,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -29,8 +31,10 @@ api.interceptors.response.use(
     return response;
   },
   (error) => {
-    if (error.response && error.response.status === 401) {
-      localStorage.removeItem('notaria-auth');
+    // Al iniciar sesión, 401 es una contraseña incorrecta: el formulario la muestra.
+    const isLogin = error.config?.url === '/users/login';
+    if (error.response?.status === 401 && !isLogin) {
+      endSession();
       window.location.href = '/login';
     }
     return Promise.reject(error);
