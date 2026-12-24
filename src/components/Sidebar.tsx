@@ -23,11 +23,29 @@ const menuItems: MenuItem[] = [
     ),
   },
   {
+    label: 'Buscador',
+    path: '/buscador',
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+        <path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
+      </svg>
+    ),
+  },
+  {
     label: 'Trabajos',
     path: '/works',
     icon: (
       <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
         <path d="M6 2a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6H6zm7 1.5L18.5 9H13V3.5zM8 13h8v2H8v-2zm0 4h5v2H8v-2z" />
+      </svg>
+    ),
+  },
+  {
+    label: 'Libros',
+    path: '/libros',
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+        <path d="M18 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM6 4h5v8l-2.5-1.5L6 12V4z" />
       </svg>
     ),
   },
@@ -42,7 +60,7 @@ const menuItems: MenuItem[] = [
     ),
   },
   {
-    label: 'Catalogo de Actos',
+    label: 'Catálogo de actos',
     path: '/acts',
     adminOnly: true,
     icon: (
@@ -52,7 +70,7 @@ const menuItems: MenuItem[] = [
     ),
   },
   {
-    label: 'Historial de Auditoria',
+    label: 'Historial de auditoría',
     path: '/auditoria',
     icon: (
       <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
@@ -90,7 +108,7 @@ export const Sidebar = () => {
         <img src={logoMenu} alt={NOTARIA_NAME} className="h-16 object-contain" />
       </div>
 
-      <nav className="flex-1 flex flex-col gap-1 px-3 mt-2">
+      <nav className="flex-1 flex flex-col gap-1 px-3 mt-2 overflow-y-auto">
         {visibleItems.map((item) => (
           <NavLink
             key={item.path}
@@ -139,7 +157,7 @@ export const Sidebar = () => {
           <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
             <path d="M10.09 15.59L11.5 17l5-5-5-5-1.41 1.41L12.67 11H3v2h9.67l-2.58 2.59zM19 3H5a2 2 0 0 0-2 2v4h2V5h14v14H5v-4H3v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z" />
           </svg>
-          Cerrar sesion
+          Cerrar sesión
         </button>
       </div>
     </aside>

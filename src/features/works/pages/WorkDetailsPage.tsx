@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Eye,
@@ -12,8 +12,10 @@ import {
   ChevronUp,
   CheckCircle,
   AlertCircle,
+  BookOpen,
   Briefcase,
   User,
+  Users,
   ClipboardList,
   Layers,
   Plus,
@@ -52,6 +54,10 @@ import { useNotificationStore } from '../../../store/notificationStore';
 import { usePermissions } from '../../../hooks/usePermissions';
 import { apiErrorMessage } from '../../../utils/apiError';
 import { formatDay } from '../../../utils/dateUtils';
+import { PlaceModal } from '../../books/components/PlaceModal';
+import { bookName, folios, num, partyName } from '../../books/format';
+import { BookSection } from '../components/BookSection';
+import { PartiesModal } from '../components/PartiesModal';
 
 /* ─── Status config ─── */
 const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string }> = {
@@ -73,8 +79,10 @@ type TabKey = (typeof TABS)[number]['key'];
 
 /* ─── Accordion sections ─── */
 const ACCORDION_SECTIONS = [
+  { key: 'LIBRO', icon: BookOpen },
   { key: 'DATOS DEL TRABAJO', icon: Briefcase },
   { key: 'DATOS DEL CLIENTE', icon: User },
+  { key: 'COMPARECIENTES', icon: Users },
   { key: 'REQUISITOS', icon: ClipboardList },
   { key: 'ACTOS ASOCIADOS', icon: Layers },
 ] as const;
@@ -127,6 +135,7 @@ const documentDetail = (doc: WorkDocument) =>
 /* ─── Component ─── */
 export const WorkDetailsPage = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { id } = useParams<{ id: string }>();
 
   /* ─── Core state ─── */
@@ -177,6 +186,9 @@ export const WorkDetailsPage = () => {
   const [isChangingStatus, setIsChangingStatus] = useState(false);
   const [pendingStatusAction, setPendingStatusAction] = useState<{ status: string; actionWord: string; label: string; message: string; missing?: string[] } | null>(null);
   const { isSuperAdmin } = usePermissions();
+  // Al aprobar se ofrece de una vez darle su lugar en un libro.
+  const [placing, setPlacing] = useState<'now' | 'afterApproval' | null>(null);
+  const [isEditingParties, setIsEditingParties] = useState(false);
 
   const isClientFormDirty = useMemo(() => {
     const ci = work?.client_info;
@@ -198,8 +210,10 @@ export const WorkDetailsPage = () => {
   }, [clientForm, isClientFormDirty]);
 
   const isApproved = work?.status === 'APPROVED';
+  const isLocked = isApproved || !!work?.read_only;
+  const lockReason = work?.read_only ? 'Solo tienes permiso para consultarlo' : isApproved ? 'No se puede modificar un trabajo aprobado' : undefined;
   const [openSections, setOpenSections] = useState<Set<SectionKey>>(
-    new Set(['DATOS DEL TRABAJO', 'REQUISITOS'])
+    new Set(['LIBRO', 'DATOS DEL TRABAJO', 'REQUISITOS'])
   );
 
   /* ─── Refresh helper ─── */
@@ -501,6 +515,7 @@ export const WorkDetailsPage = () => {
       await updateWorkStatus(id, newStatus, acceptPending);
       await refreshWork();
       setPendingStatusAction(null);
+      if (newStatus === 'APPROVED' && !work?.book?.deed_number) setPlacing('afterApproval');
     } catch (err) {
       const missing = isAxiosError(err) && err.response?.data?.pending;
       if (missing) {
@@ -520,7 +535,7 @@ export const WorkDetailsPage = () => {
     } finally {
       setIsChangingStatus(false);
     }
-  }, [id, refreshWork]);
+  }, [id, refreshWork, work?.book?.deed_number]);
 
   /* ─── Confirm modal handler ─── */
   const handleConfirmStatusAction = useCallback(async () => {
@@ -729,6 +744,36 @@ export const WorkDetailsPage = () => {
   /* ─── Accordion content renderers ─── */
   const renderSectionContent = (sectionKey: SectionKey) => {
     switch (sectionKey) {
+      case 'LIBRO':
+        return <BookSection work={work} onPlace={() => setPlacing('now')} onChanged={refreshWork} onError={setActionError} />;
+
+      case 'COMPARECIENTES':
+        return (
+          <div>
+            {work.parties?.length ? (
+              <ul className="flex flex-col gap-2 text-sm">
+                {work.parties.map((party, i) => (
+                  <li key={i} className="text-gray-700">
+                    <span className="font-semibold">{partyName(party)}</span>
+                    {party.role && <span className="text-gray-500"> · {party.role}</span>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-gray-500">Faltan las personas que firman. Con ellas se arma el índice del libro.</p>
+            )}
+            {!work.read_only && (!isApproved || isSuperAdmin) && (
+              <button
+                onClick={() => setIsEditingParties(true)}
+                className="mt-4 flex items-center gap-1.5 px-4 py-2 rounded-lg border border-gray-300 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors"
+              >
+                <Pencil size={14} />
+                {work.parties?.length ? 'Editar' : 'Agregar comparecientes'}
+              </button>
+            )}
+          </div>
+        );
+
       case 'DATOS DEL TRABAJO': {
         return (
           <dl className="flex flex-col gap-3 text-sm">
@@ -739,8 +784,8 @@ export const WorkDetailsPage = () => {
               </dd>
             </div>
             <div className="flex items-baseline gap-3">
-              <dt className="text-gray-400 min-w-[100px] flex-shrink-0">Folio</dt>
-              <dd className="font-semibold text-gray-700">{work.folio || 'Sin asignar'}</dd>
+              <dt className="text-gray-400 min-w-[100px] flex-shrink-0">Expediente</dt>
+              <dd className="font-semibold text-gray-700">{work.folio || 'Sin número'}</dd>
             </div>
             <div className="flex items-baseline gap-3">
               <dt className="text-gray-400 min-w-[100px] flex-shrink-0">Fecha límite</dt>
@@ -792,7 +837,7 @@ export const WorkDetailsPage = () => {
                 </div>
               )}
             </dl>
-            {!isApproved && ci && (
+            {!isLocked && ci && (
               <button
                 onClick={() => {
                   setClientForm({
@@ -860,7 +905,7 @@ export const WorkDetailsPage = () => {
                   >
                     <Download size={14} />
                   </button>
-                  {!isApproved && (
+                  {!isLocked && (
                     <>
                       <button
                         onClick={() => {
@@ -905,7 +950,7 @@ export const WorkDetailsPage = () => {
                     </p>
                   </div>
                 </div>
-                {!isApproved && (
+                {!isLocked && (
                   <button
                     onClick={() => {
                       setPendingReqUpload({ name: req.name, id: req.id, source: 'ACT' });
@@ -967,7 +1012,7 @@ export const WorkDetailsPage = () => {
                           </button>
                         </>
                       )}
-                      {!isApproved && (
+                      {!isLocked && (
                         <button
                           onClick={() => {
                             setPendingReqUpload({ name: wr.name, id: wr.id, source: 'WORK' });
@@ -984,7 +1029,7 @@ export const WorkDetailsPage = () => {
                           )}
                         </button>
                       )}
-                      {!isApproved && (
+                      {!isLocked && (
                         <button
                           onClick={() => setConfirmDeleteReq({ reqId: wr.id, reqName: wr.name })}
                           className="p-1.5 rounded-md hover:bg-red-100 text-red-400 transition-colors"
@@ -1015,7 +1060,7 @@ export const WorkDetailsPage = () => {
             />
 
             {/* Add requirement button */}
-            {!isApproved && (
+            {!isLocked && (
               <button
                 onClick={() => setShowAddReqModal(true)}
                 className="flex items-center justify-center gap-2 w-full py-2.5 rounded-lg border-2 border-dashed border-gray-300 text-sm font-medium text-gray-400 hover:border-[#740A03] hover:text-[#740A03] transition-colors"
@@ -1053,7 +1098,7 @@ export const WorkDetailsPage = () => {
                         <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-100 text-green-700">
                           {act.status === 'ACTIVE' ? 'Activo' : 'Inactivo'}
                         </span>
-                        {!isApproved && (
+                        {!isLocked && (
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
@@ -1093,7 +1138,7 @@ export const WorkDetailsPage = () => {
             )}
 
             {/* Add act button */}
-            {!isApproved && (
+            {!isLocked && (
               <button
                 onClick={() => setShowAddActModal(true)}
                 className="flex items-center justify-center gap-2 w-full py-2.5 rounded-lg border-2 border-dashed border-gray-300 text-sm font-medium text-gray-400 hover:border-[#740A03] hover:text-[#740A03] transition-colors"
@@ -1114,7 +1159,7 @@ export const WorkDetailsPage = () => {
         {/* Left side */}
         <div className="flex items-center gap-4">
           <button
-            onClick={() => navigate('/works')}
+            onClick={() => (location.key === 'default' ? navigate('/works') : navigate(-1))}
             className="flex items-center gap-1.5 px-4 py-2 rounded-lg border border-gray-300 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors"
           >
             <ArrowLeft size={16} />
@@ -1124,7 +1169,7 @@ export const WorkDetailsPage = () => {
           <div className="flex flex-col gap-0.5">
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-xl font-bold text-gray-800">
-                {work.folio ? `Escritura No. ${work.folio}` : 'Sin folio'}
+                {work.book?.deed_number ? `Escritura ${num(work.book.deed_number)}` : `Expediente ${work.folio || 'sin número'}`}
               </h1>
               <span
                 className={`inline-flex items-center px-3 py-0.5 rounded-full text-xs font-semibold border ${statusCfg.bg} ${statusCfg.text}`}
@@ -1135,12 +1180,15 @@ export const WorkDetailsPage = () => {
             <p className="text-xs text-gray-400 flex items-center gap-1">
               <Calendar size={12} className="text-gray-400" />
               Creado: {formatDate(work.created_at)}
+              {work.book?.deed_number && (
+                <> · {bookName(work.book.book_kind, work.book.book_number)}, {folios(work.book.first_folio!, work.book.last_folio!)} · Expediente {work.folio}</>
+              )}
             </p>
           </div>
         </div>
 
         {/* Right side — action buttons based on role and status */}
-        {!isApproved && !isSuperAdmin && work.status !== 'READY_FOR_REVIEW' && (
+        {!isLocked && !isSuperAdmin && work.status !== 'READY_FOR_REVIEW' && (
           <button 
             onClick={() => setPendingStatusAction({
               status: 'READY_FOR_REVIEW',
@@ -1202,6 +1250,12 @@ export const WorkDetailsPage = () => {
         )}
       </div>
 
+      {work.read_only && (
+        <p className="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600">
+          Puedes consultar este expediente, pero no cambiarlo. La consulta quedó anotada en el historial.
+        </p>
+      )}
+
       {actionError && (
         <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           <span>{actionError}</span>
@@ -1223,7 +1277,7 @@ export const WorkDetailsPage = () => {
         <div className="lg:col-span-8 flex flex-col gap-5">
           {/* Tabs */}
           <div className="flex items-center gap-0 border-b border-gray-200">
-            {TABS.map((tab) => {
+            {TABS.filter((tab) => tab.key !== 'comentarios' || !work.read_only).map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.key;
               const showBadge = tab.key === 'comentarios' && unreadCommentsCount > 0 && !isActive;
@@ -1277,9 +1331,9 @@ export const WorkDetailsPage = () => {
                   </button>
                   <button
                     onClick={() => fileInputRef.current?.click()}
-                    disabled={isApproved || isUploadingDoc}
-                    title={isApproved ? 'No se puede modificar un trabajo aprobado' : undefined}
-                    className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${isApproved || isUploadingDoc
+                    disabled={isLocked || isUploadingDoc}
+                    title={lockReason}
+                    className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${isLocked || isUploadingDoc
                       ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
                       : 'bg-[#740A03] text-white hover:bg-[#5c0802]'
                       }`}
@@ -1332,9 +1386,9 @@ export const WorkDetailsPage = () => {
               <p className="text-sm text-gray-400">Aún no se ha subido la escritura.</p>
               <button
                 onClick={() => fileInputRef.current?.click()}
-                disabled={isApproved || isUploadingDoc}
-                title={isApproved ? 'No se puede modificar un trabajo aprobado' : undefined}
-                className={`mt-3 flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-colors mx-auto ${isApproved || isUploadingDoc
+                disabled={isLocked || isUploadingDoc}
+                title={lockReason}
+                className={`mt-3 flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-colors mx-auto ${isLocked || isUploadingDoc
                   ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
                   : 'bg-[#740A03] text-white hover:bg-[#5c0802]'
                   }`}
@@ -1755,6 +1809,28 @@ export const WorkDetailsPage = () => {
       )}
 
       {/* ── Status change confirmation modal ── */}
+      {placing && (
+        <PlaceModal
+          work={work}
+          cancelLabel={placing === 'afterApproval' ? 'Más tarde' : undefined}
+          onClose={() => setPlacing(null)}
+          onSaved={() => {
+            setPlacing(null);
+            refreshWork();
+          }}
+        />
+      )}
+      {isEditingParties && (
+        <PartiesModal
+          work={work}
+          onClose={() => setIsEditingParties(false)}
+          onSaved={(updated) => {
+            setWork(updated);
+            setIsEditingParties(false);
+          }}
+        />
+      )}
+
       <StatusChangeModal
         isOpen={!!pendingStatusAction}
         actionWord={pendingStatusAction?.actionWord ?? ''}

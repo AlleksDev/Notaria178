@@ -6,6 +6,9 @@ import { HomePage } from '../features/home/pages/HomePage';
 import { ProyectistasPage } from '../features/users/pages/ProyectistasPage';
 import { TrabajosPage } from '../features/works/pages/TrabajosPage';
 import { WorkDetailsPage } from '../features/works/pages/WorkDetailsPage';
+import { BooksPage } from '../features/books/pages/BooksPage';
+import { BookPage } from '../features/books/pages/BookPage';
+import { SearchPage } from '../features/search/pages/SearchPage';
 import { ProfilePage } from '../features/profile/pages/ProfilePage';
 import { ActsCatalogPage } from '../features/acts/ActsCatalogPage';
 import AuditHistoryPage from '../features/audit/pages/AuditHistoryPage';
@@ -38,6 +41,18 @@ const router = createBrowserRouter([
           {
             path: 'works/:id',
             element: <WorkDetailsPage />,
+          },
+          {
+            path: 'buscador',
+            element: <SearchPage />,
+          },
+          {
+            path: 'libros',
+            element: <BooksPage />,
+          },
+          {
+            path: 'libros/:id',
+            element: <BookPage />,
           },
           {
             path: 'profile',

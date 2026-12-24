@@ -2,7 +2,7 @@
 
 SPA privada del sistema de gestion notarial de la Notaria 178.
 
-El frontend actual esta construido con React + TypeScript + Vite y consume la API de `Notaria178_API`. La app ya incluye dashboard, expedientes, catalogo de actos, usuarios, auditoria, perfil, centro de notificaciones, asistencia y comentarios en vivo por WebSocket. Tambien integra Firebase Cloud Messaging para push notifications en foreground y background.
+El frontend actual esta construido con React + TypeScript + Vite y consume la API de `Notaria178_API`. La app ya incluye dashboard, expedientes, libros del protocolo, buscador, catalogo de actos, usuarios, auditoria, perfil, centro de notificaciones, asistencia y comentarios en vivo por WebSocket. Tambien integra Firebase Cloud Messaging para push notifications en foreground y background.
 
 ## Nota de nomenclatura
 
@@ -83,11 +83,13 @@ src/
     attendance/
     audit/
     auth/
+    books/
     branches/
     clients/
     home/
     notifications/
     profile/
+    search/
     users/
     works/
   hooks/
@@ -126,6 +128,9 @@ Ademas existen capas compartidas:
 - `/home`
 - `/works`
 - `/works/:id`
+- `/buscador`
+- `/libros`
+- `/libros/:id`
 - `/proyectistas`
 - `/profile`
 - `/acts`
@@ -181,6 +186,23 @@ Incluye:
 - edicion de datos del cliente
 
 Tambien existe una pestana de historial, pero actualmente muestra placeholder de "proximamente disponible".
+
+### Libros
+
+- libros en uso y cerrados, con los folios que les quedan
+- escrituras aprobadas que esperan su lugar
+- abrir, editar, cerrar y volver a abrir un libro
+- apartar lugar, asentar con número y folios, corregir y quitar
+- lista de escrituras del libro e índice alfabético para imprimir
+
+El número interno del trabajo se muestra como **Expediente**, para no confundirlo con los folios del libro.
+
+### Buscador
+
+- por folio, número de escritura, personas y palabras dentro de los documentos
+- en todo el archivo o en un libro
+- abre el documento en la página donde está lo encontrado
+- quien no tiene permiso busca solo en lo suyo y puede pedirlo; el notario autoriza desde **Permisos**
 
 ### Catalogo de actos
 

@@ -1,3 +1,4 @@
+import { describeBookAction } from '../../audit/bookActions';
 import type { DashboardActivity } from '../types';
 
 interface RecentActivityProps {
@@ -42,7 +43,7 @@ const getEntityLabel = (entity: string) => {
   const key = (entity || '').toUpperCase();
   switch (key) {
     case 'WORK':
-      return 'Escritura';
+      return 'expediente';
     case 'USER':
       return 'Usuario';
     case 'CLIENT':
@@ -99,10 +100,16 @@ export const RecentActivity = ({ data, isLoading, error }: RecentActivityProps) 
             const info = getActionInfo(activity.action);
 
             // Build description parts
-            const description = info.text;
+            const bookAction = describeBookAction(
+              activity.action,
+              typeof activity.json_details === 'string' ? JSON.parse(activity.json_details) : activity.json_details ?? {}
+            );
+            const description = bookAction ? bookAction.action : info.text;
             let details = '';
 
-            if (!info.noTarget) {
+            if (bookAction) {
+              details = bookAction.target;
+            } else if (!info.noTarget) {
               const entityLabel = getEntityLabel(activity.entity);
               let identifier = '';
               let reqName = '';
@@ -111,7 +118,7 @@ export const RecentActivity = ({ data, isLoading, error }: RecentActivityProps) 
                 const det = typeof activity.json_details === 'string'
                   ? JSON.parse(activity.json_details)
                   : activity.json_details;
-                if (det.folio) identifier = `#${det.folio}`;
+                if (det.folio) identifier = det.folio;
                 else if (det.document_name) identifier = det.document_name;
                 else if (det.name) identifier = det.name;
                 if (det.requirement_name) reqName = det.requirement_name;

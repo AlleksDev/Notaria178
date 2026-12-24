@@ -2,6 +2,10 @@ import { useState, useEffect, useCallback } from 'react';
 import { auditApi } from '../api/auditApi';
 import type { PaginatedAuditLogs, AuditMetricsResponse } from '../types';
 
+export type AuditTab = 'usuarios' | 'trabajos' | 'libros';
+
+const ENTITIES: Record<AuditTab, string> = { usuarios: 'USER', trabajos: 'WORK', libros: 'BOOK' };
+
 interface UseAuditHistoryReturn {
   timelineData: PaginatedAuditLogs | null;
   metricsData: AuditMetricsResponse | null;
@@ -9,8 +13,8 @@ interface UseAuditHistoryReturn {
   error: string | null;
   page: number;
   setPage: (page: number) => void;
-  activeTab: 'usuarios' | 'trabajos';
-  setActiveTab: (tab: 'usuarios' | 'trabajos') => void;
+  activeTab: AuditTab;
+  setActiveTab: (tab: AuditTab) => void;
   searchTerm: string;
   setSearchTerm: (term: string) => void;
   fetchData: () => Promise<void>;
@@ -18,7 +22,7 @@ interface UseAuditHistoryReturn {
 }
 
 export const useAuditHistory = (itemsPerPage: number = 20): UseAuditHistoryReturn => {
-  const [activeTab, setActiveTab] = useState<'usuarios' | 'trabajos'>('usuarios');
+  const [activeTab, setActiveTab] = useState<AuditTab>('usuarios');
   const [page, setPage] = useState<number>(1);
   const [searchTerm, setSearchTerm] = useState<string>('');
   
@@ -29,7 +33,7 @@ export const useAuditHistory = (itemsPerPage: number = 20): UseAuditHistoryRetur
   const [error, setError] = useState<string | null>(null);
 
   // Reset page when tab changes
-  const handleSetActiveTab = useCallback((tab: 'usuarios' | 'trabajos') => {
+  const handleSetActiveTab = useCallback((tab: AuditTab) => {
     setActiveTab(tab);
     setPage(1);
   }, []);
@@ -41,7 +45,7 @@ export const useAuditHistory = (itemsPerPage: number = 20): UseAuditHistoryRetur
       const validPage = Math.max(1, page);
       const offset = (validPage - 1) * itemsPerPage;
 
-      const entityFilter = activeTab === 'usuarios' ? 'USER' : 'WORK';
+      const entityFilter = ENTITIES[activeTab];
       
       const [timeline, metrics] = await Promise.all([
         auditApi.getTimelineActivity({ limit: itemsPerPage, offset, entity: entityFilter }),

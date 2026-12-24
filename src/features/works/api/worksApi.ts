@@ -1,4 +1,5 @@
 import { api } from '../../../config/axios';
+import type { Party } from '../../books/types';
 import type {
   WorkFilters,
   WorksResponse,
@@ -48,6 +49,11 @@ export const createWork = async (
     '/works/create',
     request
   );
+  return data.data;
+};
+
+export const updateWorkParties = async (id: string, parties: Party[]): Promise<WorkDetail> => {
+  const { data } = await api.put<{ data: WorkDetail }>(`/works/${encodeURIComponent(id)}/parties`, { parties });
   return data.data;
 };
 
