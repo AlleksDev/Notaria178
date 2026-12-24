@@ -1,4 +1,5 @@
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom';
+import { RequireAdmin, RequireSession } from './guards';
 import { LoginPage } from '../features/auth/pages/LoginPage';
 import { MainLayout } from '../layouts';
 import { HomePage } from '../features/home/pages/HomePage';
@@ -16,44 +17,54 @@ const router = createBrowserRouter([
     element: <LoginPage />,
   },
   {
-    path: '/',
-    element: <MainLayout />,
+    element: <RequireSession />,
     children: [
       {
-        index: true,
-        element: <Navigate to="/home" replace />,
-      },
-      {
-        path: 'home',
-        element: <HomePage />,
-      },
-      {
-        path: 'works',
-        element: <TrabajosPage />,
-      },
-      {
-        path: 'works/:id',
-        element: <WorkDetailsPage />,
-      },
-      {
-        path: 'proyectistas',
-        element: <ProyectistasPage />,
-      },
-      {
-        path: 'profile',
-        element: <ProfilePage />,
-      },
-      {
-        path: 'acts',
-        element: <ActsCatalogPage />,
-      },
-      {
-        path: 'auditoria',
-        element: <AuditHistoryPage />,
-      },
-      {
-        path: 'notifications',
-        element: <NotificationsPage />,
+        path: '/',
+        element: <MainLayout />,
+        children: [
+          {
+            index: true,
+            element: <Navigate to="/home" replace />,
+          },
+          {
+            path: 'home',
+            element: <HomePage />,
+          },
+          {
+            path: 'works',
+            element: <TrabajosPage />,
+          },
+          {
+            path: 'works/:id',
+            element: <WorkDetailsPage />,
+          },
+          {
+            path: 'profile',
+            element: <ProfilePage />,
+          },
+          {
+            path: 'auditoria',
+            element: <AuditHistoryPage />,
+          },
+          {
+            path: 'notifications',
+            element: <NotificationsPage />,
+          },
+          {
+            element: <RequireAdmin />,
+            children: [
+              {
+                path: 'proyectistas',
+                element: <ProyectistasPage />,
+              },
+              {
+                path: 'acts',
+                element: <ActsCatalogPage />,
+              },
+            ],
+          },
+        ],
       },
     ],
   },

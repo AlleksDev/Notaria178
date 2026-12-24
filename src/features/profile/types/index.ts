@@ -1,7 +1,6 @@
 export interface BranchInfo {
   name: string;
   address?: string;
-  image_url: string;
 }
 
 export interface UserProfile {

@@ -3,6 +3,7 @@ import { X, Loader2, Clock, Eye, EyeOff, ChevronDown } from 'lucide-react';
 import { isAxiosError } from 'axios';
 import { updateUser } from '../api/usersApi';
 import type { Proyectista, UpdateProyectistaRequest } from '../types';
+import { usePermissions } from '../../../hooks/usePermissions';
 
 interface EditUserModalProps {
   isOpen: boolean;
@@ -52,6 +53,11 @@ export const EditUserModal = ({
 }: EditUserModalProps) => {
   // Detect if editing own account
   const isEditingSelf = !!(currentUserEmail && user && user.email === currentUserEmail);
+  // Solo el notario puede nombrar administradores locales.
+  const { isSuperAdmin } = usePermissions();
+  const roleOptions = ROLE_OPTIONS.filter(
+    (opt) => isSuperAdmin || opt.value !== 'LOCAL_ADMIN' || user?.role === 'LOCAL_ADMIN'
+  );
   const [form, setForm] = useState({
     full_name: '',
     email: '',
@@ -103,8 +109,8 @@ export const EditUserModal = ({
     }
 
     if (form.password) {
-      if (form.password.length < 6) {
-        newErrors.password = 'La contraseña debe tener al menos 6 caracteres';
+      if (form.password.length < 8) {
+        newErrors.password = 'La contraseña debe tener al menos 8 caracteres';
       } else if (form.password !== confirmPassword) {
         newErrors.confirmPassword = 'Las contraseñas no coinciden';
       }
@@ -294,7 +300,7 @@ export const EditUserModal = ({
                   disabled={isEditingSelf}
                   className={`${inputBase} ${inputOk} appearance-none pr-8 ${isEditingSelf ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
                 >
-                  {ROLE_OPTIONS.map((opt) => (
+                  {roleOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
                     </option>
@@ -380,7 +386,7 @@ export const EditUserModal = ({
                 value={form.password}
                 onChange={(e) => updateField('password', e.target.value)}
                 className={`${inputBase} pr-8 ${errors.password ? inputErr : inputOk}`}
-                placeholder="Mínimo 6 caracteres"
+                placeholder="Mínimo 8 caracteres"
                 autoComplete="new-password"
               />
               <button

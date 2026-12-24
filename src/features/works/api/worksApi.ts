@@ -53,11 +53,12 @@ export const createWork = async (
 
 export const updateWorkStatus = async (
   id: string,
-  status: string
+  status: string,
+  acceptPending = false
 ): Promise<WorkDetail> => {
   const { data } = await api.patch<{ message: string; data: WorkDetail }>(
     `/works/status/${encodeURIComponent(id)}`,
-    { status }
+    { status, accept_pending: acceptPending }
   );
   return data.data;
 };
@@ -163,14 +164,11 @@ export const uploadRequirementDocument = async (
   requirementId: string,
   requirementSource: 'ACT' | 'WORK'
 ): Promise<WorkDocument> => {
-  const timestamp = Date.now();
-  const cleanFileName = file.name.replace(/\s+/g, '_');
-  const docName = `req_${requirementId.slice(0, 8)}_w${workId.slice(0, 8)}_${timestamp}_${cleanFileName}`;
   const formData = new FormData();
   formData.append('file', file);
   formData.append('work_id', workId);
   formData.append('category', 'CLIENT_REQUIREMENT');
-  formData.append('document_name', docName);
+  formData.append('document_name', file.name);
   formData.append('requirement_id', requirementId);
   formData.append('requirement_source', requirementSource);
 

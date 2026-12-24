@@ -2,6 +2,8 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import logoMenu from '../assets/Logomenu.png';
 import { useNotificationStore } from '../store/notificationStore';
 import { usePermissions } from '../hooks/usePermissions';
+import { endSession } from '../store/session';
+import { NOTARIA_NAME } from '../config/brand';
 
 interface MenuItem {
   label: string;
@@ -75,7 +77,8 @@ export const Sidebar = () => {
   const { isAdmin } = usePermissions();
 
   const handleLogout = () => {
-    navigate('/login');
+    endSession();
+    navigate('/login', { replace: true });
   };
 
   // Filtrar items según permisos
@@ -84,7 +87,7 @@ export const Sidebar = () => {
   return (
     <aside className="w-64 flex-shrink-0 bg-sidebar flex flex-col text-white">
       <div className="flex items-center justify-center py-6 px-4">
-        <img src={logoMenu} alt="Notaria 178" className="h-16 object-contain" />
+        <img src={logoMenu} alt={NOTARIA_NAME} className="h-16 object-contain" />
       </div>
 
       <nav className="flex-1 flex flex-col gap-1 px-3 mt-2">

@@ -1,6 +1,7 @@
 // src/features/auth/pages/LoginPage.tsx
 import { LoginForm } from '../components/LoginForm';
 import folderImg from '../../../assets/folder.png';
+import { NOTARIA_NAME } from '../../../config/brand';
 
 export const LoginPage = () => {
   return (
@@ -9,7 +10,7 @@ export const LoginPage = () => {
       <div className="max-w-[50%] hidden md:flex flex-1 items-center justify-center">
         <img 
           src={folderImg} 
-          alt="Expedientes Notaría 178" 
+          alt={`Expedientes ${NOTARIA_NAME}`}
           className="max-w-[95%] lg:max-w-[95%] h-auto drop-shadow-2xl"
         />
       </div>

@@ -19,9 +19,9 @@ Todo eso corresponde al catalogo de **oficinas**.
 
 - React `19.2.0`
 - TypeScript `5.9.x`
-- Vite `7.3.1`
+- Vite `7.3`
 - Tailwind CSS `4.2.1` via `@tailwindcss/vite`
-- React Router DOM `7.13.1`
+- React Router DOM `7.18`
 - Axios
 - Zustand para estado persistido
 - Recharts para dashboard
@@ -44,27 +44,21 @@ Por default Vite sirve la app en `http://localhost:5173`.
 
 ### Variables `.env`
 
-El `.env.example` actual incluye variables de Firebase:
+Todas son opcionales; copia `.env.example` como `.env`:
 
-```env
-VITE_FIREBASE_API_KEY=
-VITE_FIREBASE_AUTH_DOMAIN=
-VITE_FIREBASE_PROJECT_ID=
-VITE_FIREBASE_STORAGE_BUCKET=
-VITE_FIREBASE_MESSAGING_SENDER_ID=
-VITE_FIREBASE_APP_ID=
-VITE_FIREBASE_VAPID_KEY=
-```
+| Variable | Uso |
+| --- | --- |
+| `VITE_API_URL` | Dirección de la API. Default: `http://localhost:8080` al programar y `/api`, en la misma dirección de la página, ya instalada. |
+| `VITE_NOTARIA_NAME` | Nombre que se muestra en pantalla. Los logotipos son imágenes de `src/assets` y `public`. |
+| `VITE_FIREBASE_*` | Avisos del navegador. Sin ellas el sistema funciona igual, sin esos avisos. |
 
 ### API base y tiempo real
 
-Hay tres detalles importantes del estado actual del codigo:
+Toda la app toma la dirección de `src/config/api.ts`: `API_URL` para REST y `WS_URL` para los comentarios en vivo.
 
-1. `src/config/axios.ts` tiene la `baseURL` fija en `http://localhost:8080`.
-2. Algunos archivos tambien leen `VITE_API_URL`, pero si no existe caen al mismo `http://localhost:8080`.
-3. El hook de comentarios usa `ws://localhost:8080` como base para WebSocket.
+### Instalación
 
-En otras palabras: hoy la app esta pensada para correr localmente contra la API en `localhost:8080`.
+El `Dockerfile` compila la página y la sirve con Caddy, que pone el HTTPS y pasa `/api` a la API (`Caddyfile`). Se instala junto con ella desde `Notaria178_API`; los pasos están en su README.
 
 ### Firebase y Service Worker
 
@@ -334,7 +328,7 @@ La app usa varias estrategias al mismo tiempo:
 
 `CommentsSection` usa hooks de comentarios que se conectan a:
 
-- `ws://localhost:8080/ws/comments?token=<jwt>`
+- `WS_URL` + `/ws/comments`; el token va como subprotocolo, no en la direccion
 
 El flujo actual:
 

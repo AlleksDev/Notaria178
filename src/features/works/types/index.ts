@@ -73,7 +73,8 @@ export interface WorkDocument {
   document_name: string;
   category: string;
   version: number;
-  file_path: string;
+  requirement_id?: string;
+  requirement_source?: string;
   created_at: string;
 }
 

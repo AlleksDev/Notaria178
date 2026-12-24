@@ -1,5 +1,6 @@
 import { Calendar, User } from 'lucide-react';
 import type { WorkStatus, WorkActInfo, WorkCollaborator } from '../features/works/types';
+import { NOTARIA_NAME } from '../config/brand';
 
 const WORK_LOGO = '/work.svg';
 
@@ -91,7 +92,7 @@ export const WorkCard = ({
       <div className="flex items-center justify-center border-b border-[#D4D4D4]">
         <img
           src={WORK_LOGO}
-          alt="Notaría 178"
+          alt={NOTARIA_NAME}
           className="w-full object-contain"
           style={{ maxHeight: 200 }}
         />

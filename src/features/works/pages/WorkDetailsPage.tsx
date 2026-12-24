@@ -25,6 +25,7 @@ import {
   Pencil,
   Search,
 } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import { api } from '../../../config/axios';
 import {
   getWorkDetail,
@@ -40,15 +41,17 @@ import {
   updateWorkStatus
 } from '../api/worksApi';
 import { searchActs } from '../../acts/api';
-import type { WorkDetail, WorkDocument, WorkComment } from '../types';
+import type { WorkDetail, WorkDocument } from '../types';
 import type { Act } from '../../acts/types';
 import { ConfirmModal } from '../../../components/ConfirmModal';
 import { StatusChangeModal } from '../../../components/StatusChangeModal';
 import { CommentsSection } from '../components/CommentsSection';
+import { DocumentRow } from '../components/DocumentRow';
 import { useCommentNotifications } from '../hooks/useCommentNotifications';
-import { useAuthStore } from '../../../store/authStore';
 import { useNotificationStore } from '../../../store/notificationStore';
 import { usePermissions } from '../../../hooks/usePermissions';
+import { apiErrorMessage } from '../../../utils/apiError';
+import { formatDay } from '../../../utils/dateUtils';
 
 /* ─── Status config ─── */
 const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string }> = {
@@ -109,16 +112,22 @@ const formatFileSize = (bytes: number | null) => {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
 
+const headerText = (value: unknown) => (typeof value === 'string' ? value : '');
+
 const isPdf = (fileName: string) =>
   fileName.toLowerCase().endsWith('.pdf');
 
+const isDeed = (doc: WorkDocument) =>
+  doc.category === 'DRAFT_DEED' || doc.category === 'FINAL_DEED';
+
+const documentDetail = (doc: WorkDocument) =>
+  `Versión ${doc.version} · Subido el ${formatDate(doc.created_at)}`;
 
 
 /* ─── Component ─── */
 export const WorkDetailsPage = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
-  const { user } = useAuthStore();
 
   /* ─── Core state ─── */
   const [work, setWork] = useState<WorkDetail | null>(null);
@@ -132,6 +141,7 @@ export const WorkDetailsPage = () => {
   const [expandedActs, setExpandedActs] = useState<Set<string>>(new Set());
   const [isDocumentModalOpen, setIsDocumentModalOpen] = useState(false);
   const [isUploadingDoc, setIsUploadingDoc] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   /* ─── Modal / action state ─── */
@@ -156,7 +166,7 @@ export const WorkDetailsPage = () => {
 
   const [uploadingReqName, setUploadingReqName] = useState<string | null>(null);
   const reqFileInputRef = useRef<HTMLInputElement>(null);
-  const [pendingReqUpload, setPendingReqUpload] = useState<{ name: string; id: string; source: 'ACT' | 'WORK'; existingDocId?: string } | null>(null);
+  const [pendingReqUpload, setPendingReqUpload] = useState<{ name: string; id: string; source: 'ACT' | 'WORK' } | null>(null);
 
   const [showEditClientModal, setShowEditClientModal] = useState(false);
   const [clientForm, setClientForm] = useState({ full_name: '', rfc: '', phone: '', email: '' });
@@ -165,7 +175,7 @@ export const WorkDetailsPage = () => {
 
   const [isSendingReview, setIsSendingReview] = useState(false);
   const [isChangingStatus, setIsChangingStatus] = useState(false);
-  const [pendingStatusAction, setPendingStatusAction] = useState<{ status: string; actionWord: string; label: string; message: string } | null>(null);
+  const [pendingStatusAction, setPendingStatusAction] = useState<{ status: string; actionWord: string; label: string; message: string; missing?: string[] } | null>(null);
   const { isSuperAdmin } = usePermissions();
 
   const isClientFormDirty = useMemo(() => {
@@ -199,6 +209,13 @@ export const WorkDetailsPage = () => {
     setWork(workData);
   }, [id]);
 
+  const refreshFiles = useCallback(async () => {
+    if (!id) return;
+    const [workData, docsData] = await Promise.all([getWorkDetail(id), getWorkDocuments(id)]);
+    setWork(workData);
+    setDocuments(docsData);
+  }, [id]);
+
   /* ─── Authenticated download helper ─── */
   const handleDownload = useCallback(async (doc: WorkDocument) => {
     try {
@@ -226,7 +243,7 @@ export const WorkDetailsPage = () => {
         responseType: 'blob',
       });
       let finalName = fileName;
-      const disposition = response.headers['content-disposition'];
+      const disposition = headerText(response.headers['content-disposition']);
       if (disposition) {
         const match = disposition.match(/filename[^;=\n]*=(['"].*?['"]|[^;\n]*)/)
         if (match?.[1]) finalName = match[1].replace(/['"]/g, '');
@@ -234,7 +251,7 @@ export const WorkDetailsPage = () => {
 
       let extension = '';
       if (!finalName.includes('.')) {
-        const ct = response.headers['content-type'] || '';
+        const ct = headerText(response.headers['content-type']);
         const extMap: Record<string, string> = {
           'application/pdf': '.pdf',
           'image/jpeg': '.jpg',
@@ -290,7 +307,7 @@ export const WorkDetailsPage = () => {
       const response = await api.get(`/documents/download/${encodeURIComponent(docId)}`, {
         responseType: 'blob',
       });
-      const contentType = response.headers['content-type'] || 'application/pdf';
+      const contentType = headerText(response.headers['content-type']) || 'application/pdf';
       const blob = new Blob([response.data], { type: contentType });
       const url = URL.createObjectURL(blob);
       setModalDocUrl(url);
@@ -317,48 +334,37 @@ export const WorkDetailsPage = () => {
 
     try {
       setIsUploadingDoc(true);
+      setActionError(null);
       await uploadWorkDocument(id, file);
-
-      const oldPrimaryDoc = documents.find(
-        (d) => d.category === 'DRAFT_DEED' || d.category === 'FINAL_DEED'
-      ) || documents[0];
-      if (oldPrimaryDoc) {
-        await deleteDocument(oldPrimaryDoc.id).catch(() => { });
-      }
-
-      const freshDocs = await getWorkDocuments(id);
-      setDocuments(freshDocs);
+      setDocuments(await getWorkDocuments(id));
     } catch (err) {
       console.error('Error al subir el documento:', err);
+      setActionError(apiErrorMessage(err, 'No se pudo subir el archivo. Los documentos anteriores siguen intactos.'));
     } finally {
       setIsUploadingDoc(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
-  }, [id, documents]);
+  }, [id]);
 
-  /* ─── Requirement document upload (replaces existing if any) ─── */
+  /* ─── Requirement document upload (la versión anterior se conserva) ─── */
   const handleReqFileUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !id || !pendingReqUpload) return;
 
     try {
       setUploadingReqName(pendingReqUpload.name);
-
-      // Delete existing document before uploading replacement
-      if (pendingReqUpload.existingDocId) {
-        await deleteDocument(pendingReqUpload.existingDocId).catch(() => { });
-      }
-
+      setActionError(null);
       await uploadRequirementDocument(id, file, pendingReqUpload.id, pendingReqUpload.source);
-      await refreshWork();
+      await refreshFiles();
     } catch (err) {
       console.error('Error al subir documento de requisito:', err);
+      setActionError(apiErrorMessage(err, 'No se pudo subir el archivo. Los documentos anteriores siguen intactos.'));
     } finally {
       setUploadingReqName(null);
       setPendingReqUpload(null);
       if (reqFileInputRef.current) reqFileInputRef.current.value = '';
     }
-  }, [id, pendingReqUpload, refreshWork]);
+  }, [id, pendingReqUpload, refreshFiles]);
 
   /* ─── Add act ─── */
   const handleAddAct = useCallback(async (actId: string) => {
@@ -381,15 +387,17 @@ export const WorkDetailsPage = () => {
     if (!id || !confirmRemoveAct) return;
     try {
       setIsRemovingAct(true);
+      setActionError(null);
       await removeWorkAct(id, confirmRemoveAct.actId);
-      await refreshWork();
-      setConfirmRemoveAct(null);
+      await refreshFiles();
     } catch (err) {
       console.error('Error al quitar acto:', err);
+      setActionError(apiErrorMessage(err, 'No se pudo quitar el acto.'));
     } finally {
       setIsRemovingAct(false);
+      setConfirmRemoveAct(null);
     }
-  }, [id, confirmRemoveAct, refreshWork]);
+  }, [id, confirmRemoveAct, refreshFiles]);
 
   /* ─── Add ad-hoc requirement ─── */
   const handleAddRequirement = useCallback(async () => {
@@ -412,30 +420,34 @@ export const WorkDetailsPage = () => {
     if (!id || !confirmDeleteReq) return;
     try {
       setIsDeletingReq(true);
+      setActionError(null);
       await deleteWorkRequirement(id, confirmDeleteReq.reqId);
-      await refreshWork();
-      setConfirmDeleteReq(null);
+      await refreshFiles();
     } catch (err) {
       console.error('Error al eliminar requisito:', err);
+      setActionError(apiErrorMessage(err, 'No se pudo eliminar el requisito.'));
     } finally {
       setIsDeletingReq(false);
+      setConfirmDeleteReq(null);
     }
-  }, [id, confirmDeleteReq, refreshWork]);
+  }, [id, confirmDeleteReq, refreshFiles]);
 
   /* ─── Unlink/delete a requirement document ─── */
   const handleUnlinkDoc = useCallback(async () => {
     if (!confirmUnlinkDoc) return;
     try {
       setIsUnlinkingDoc(true);
+      setActionError(null);
       await deleteDocument(confirmUnlinkDoc.docId);
-      await refreshWork();
-      setConfirmUnlinkDoc(null);
+      await refreshFiles();
     } catch (err) {
       console.error('Error al desvincular documento:', err);
+      setActionError(apiErrorMessage(err, 'No se pudo quitar el documento.'));
     } finally {
       setIsUnlinkingDoc(false);
+      setConfirmUnlinkDoc(null);
     }
-  }, [confirmUnlinkDoc, refreshWork]);
+  }, [confirmUnlinkDoc, refreshFiles]);
 
   /* ─── Save client edits ─── */
   const handleSaveClient = useCallback(async () => {
@@ -469,27 +481,44 @@ export const WorkDetailsPage = () => {
     if (!id) return;
     try {
       setIsSendingReview(true);
+      setActionError(null);
       await updateWorkStatus(id, 'READY_FOR_REVIEW');
       await refreshWork();
     } catch (err) {
       console.error('Error al enviar a revisión:', err);
+      setActionError(apiErrorMessage(err, 'No se pudo enviar a revisión.'));
     } finally {
       setIsSendingReview(false);
     }
   }, [id, refreshWork]);
 
   /* ─── Notario: Aprobar / Rechazar / Pendiente ─── */
-  const handleStatusChange = useCallback(async (newStatus: string) => {
+  const handleStatusChange = useCallback(async (newStatus: string, acceptPending: boolean) => {
     if (!id) return;
     try {
       setIsChangingStatus(true);
-      await updateWorkStatus(id, newStatus);
+      setActionError(null);
+      await updateWorkStatus(id, newStatus, acceptPending);
       await refreshWork();
+      setPendingStatusAction(null);
     } catch (err) {
+      const missing = isAxiosError(err) && err.response?.data?.pending;
+      if (missing) {
+        // Falta algo por entregar: el notario decide si lo aprueba así.
+        setPendingStatusAction({
+          status: newStatus,
+          actionWord: 'Aprobación',
+          label: 'Aprobar así',
+          message: 'A este trabajo todavía le falta lo siguiente. Si lo apruebas así, quedará anotado en el historial.',
+          missing,
+        });
+        return;
+      }
       console.error('Error al cambiar estado:', err);
+      setActionError(apiErrorMessage(err, 'No se pudo cambiar el estado.'));
+      setPendingStatusAction(null);
     } finally {
       setIsChangingStatus(false);
-      setPendingStatusAction(null);
     }
   }, [id, refreshWork]);
 
@@ -500,7 +529,7 @@ export const WorkDetailsPage = () => {
       await handleSendToReview();
       setPendingStatusAction(null);
     } else {
-      await handleStatusChange(pendingStatusAction.status);
+      await handleStatusChange(pendingStatusAction.status, !!pendingStatusAction.missing);
     }
   }, [pendingStatusAction, handleSendToReview, handleStatusChange]);
 
@@ -612,9 +641,12 @@ export const WorkDetailsPage = () => {
   };
 
   /* ─── Derived data (computed before hooks to keep hook order stable) ─── */
-  const primaryDoc = documents.find(
-    (d) => d.category === 'DRAFT_DEED' || d.category === 'FINAL_DEED'
-  ) || documents[0] || null;
+  // La API los manda del más reciente al más antiguo.
+  const deeds = documents.filter(isDeed);
+  const primaryDoc = deeds[0] ?? null;
+  // Lo que no aparece en la lista de requisitos, para que ningún archivo quede oculto.
+  const requirementIds = new Set([...(work?.requirements ?? []), ...(work?.work_requirements ?? [])].map((r) => r.id));
+  const otherDocs = documents.filter((d) => !isDeed(d) && !(d.requirement_id && requirementIds.has(d.requirement_id)));
 
   /* Fetch PDF blob for preview when primaryDoc changes */
   useEffect(() => {
@@ -684,6 +716,16 @@ export const WorkDetailsPage = () => {
   const completedDedup = dedupReqs.filter((r) => r.document_id);
   const pendingDedup = dedupReqs.filter((r) => !r.document_id);
 
+  // Historial: la escritura y los requisitos que ya tienen más de una versión.
+  const versionGroups = [
+    { key: 'escritura', title: 'Escritura', docs: deeds },
+    ...[...dedupReqs, ...workReqs].map((req) => ({
+      key: req.id,
+      title: req.name,
+      docs: documents.filter((d) => d.requirement_id === req.id),
+    })).filter((group) => group.docs.length > 1),
+  ].filter((group) => group.docs.length > 0);
+
   /* ─── Accordion content renderers ─── */
   const renderSectionContent = (sectionKey: SectionKey) => {
     switch (sectionKey) {
@@ -703,7 +745,7 @@ export const WorkDetailsPage = () => {
             <div className="flex items-baseline gap-3">
               <dt className="text-gray-400 min-w-[100px] flex-shrink-0">Fecha límite</dt>
               <dd className="font-semibold text-gray-700">
-                {work.deadline ? formatDate(work.deadline) : 'Sin fecha'}
+                {work.deadline ? formatDay(work.deadline, { day: '2-digit', month: 'long', year: 'numeric' }) : 'Sin fecha'}
               </dd>
             </div>
             <div className="flex items-baseline gap-3">
@@ -822,7 +864,7 @@ export const WorkDetailsPage = () => {
                     <>
                       <button
                         onClick={() => {
-                          setPendingReqUpload({ name: req.name, id: req.id, source: 'ACT', existingDocId: req.document_id });
+                          setPendingReqUpload({ name: req.name, id: req.id, source: 'ACT' });
                           reqFileInputRef.current?.click();
                         }}
                         disabled={uploadingReqName === req.name}
@@ -866,7 +908,7 @@ export const WorkDetailsPage = () => {
                 {!isApproved && (
                   <button
                     onClick={() => {
-                      setPendingReqUpload({ name: req.name, id: req.id, source: 'ACT', existingDocId: req.document_id });
+                      setPendingReqUpload({ name: req.name, id: req.id, source: 'ACT' });
                       reqFileInputRef.current?.click();
                     }}
                     disabled={uploadingReqName === req.name}
@@ -928,7 +970,7 @@ export const WorkDetailsPage = () => {
                       {!isApproved && (
                         <button
                           onClick={() => {
-                            setPendingReqUpload({ name: wr.name, id: wr.id, source: 'WORK', existingDocId: wr.document_id });
+                            setPendingReqUpload({ name: wr.name, id: wr.id, source: 'WORK' });
                             reqFileInputRef.current?.click();
                           }}
                           disabled={uploadingReqName === wr.name}
@@ -1160,6 +1202,15 @@ export const WorkDetailsPage = () => {
         )}
       </div>
 
+      {actionError && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <span>{actionError}</span>
+          <button onClick={() => setActionError(null)} aria-label="Cerrar aviso" className="hover:text-red-900">
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
       {/* Section divider */}
       <div className="flex items-center gap-3">
         <span className="text-sm font-bold text-gray-500 whitespace-nowrap">Detalles de trabajo</span>
@@ -1278,7 +1329,7 @@ export const WorkDetailsPage = () => {
             </div>
           ) : (
             <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 text-center">
-              <p className="text-sm text-gray-400">No hay documentos asociados a este trabajo.</p>
+              <p className="text-sm text-gray-400">Aún no se ha subido la escritura.</p>
               <button
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isApproved || isUploadingDoc}
@@ -1293,9 +1344,26 @@ export const WorkDetailsPage = () => {
                 ) : (
                   <Upload size={14} />
                 )}
-                {isUploadingDoc ? 'Subiendo...' : 'Subir documento'}
+                {isUploadingDoc ? 'Subiendo...' : 'Subir escritura'}
               </button>
             </div>
+          )}
+
+          {otherDocs.length > 0 && (
+            <section className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+              <h2 className="text-sm font-bold text-gray-800 mb-3">Documentos del cliente</h2>
+              <ul className="flex flex-col gap-2">
+                {otherDocs.map((doc) => (
+                  <DocumentRow
+                    key={doc.id}
+                    name={doc.document_name}
+                    detail={`Subido el ${formatDate(doc.created_at)}`}
+                    onPreview={() => handlePreviewById(doc.id, doc.document_name)}
+                    onDownload={() => handleDownload(doc)}
+                  />
+                ))}
+              </ul>
+            </section>
           )}
 
           {/* Hidden file input */}
@@ -1358,10 +1426,29 @@ export const WorkDetailsPage = () => {
 
           {/* ═══ History Tab ═══ */}
           {activeTab === 'historial' && (
-            <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
-              <p className="text-sm text-gray-400 text-center">
-                Historial de versiones próximamente disponible.
-              </p>
+            <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 flex flex-col gap-6">
+              {versionGroups.length === 0 && (
+                <p className="text-sm text-gray-400 text-center">
+                  Aquí aparecerá cada versión de la escritura y de los requisitos.
+                </p>
+              )}
+              {versionGroups.map((group) => (
+                <section key={group.key}>
+                  <h2 className="text-sm font-bold text-gray-800 mb-3">{group.title}</h2>
+                  <ul className="flex flex-col gap-2">
+                    {group.docs.map((doc, index) => (
+                      <DocumentRow
+                        key={doc.id}
+                        name={doc.document_name}
+                        detail={documentDetail(doc)}
+                        badge={index === 0 ? 'Vigente' : undefined}
+                        onPreview={() => handlePreviewById(doc.id, doc.document_name)}
+                        onDownload={() => handleDownload(doc)}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              ))}
             </div>
           )}
         </div>
@@ -1563,7 +1650,7 @@ export const WorkDetailsPage = () => {
       <ConfirmModal
         isOpen={!!confirmUnlinkDoc}
         title="Quitar documento"
-        message={`¿Estás seguro que deseas eliminar el documento del requisito "${confirmUnlinkDoc?.reqName}"?`}
+        message={`Se quitará el documento vigente de "${confirmUnlinkDoc?.reqName}". Si hay una versión anterior, volverá a ser la vigente.`}
         confirmLabel="Eliminar"
         variant="danger"
         isLoading={isUnlinkingDoc}
@@ -1672,6 +1759,7 @@ export const WorkDetailsPage = () => {
         isOpen={!!pendingStatusAction}
         actionWord={pendingStatusAction?.actionWord ?? ''}
         message={pendingStatusAction?.message ?? ''}
+        pendingItems={pendingStatusAction?.missing}
         confirmLabel={pendingStatusAction?.label ?? 'Confirmar'}
         isLoading={isSendingReview || isChangingStatus}
         onConfirm={handleConfirmStatusAction}

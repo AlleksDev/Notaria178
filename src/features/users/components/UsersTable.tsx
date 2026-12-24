@@ -1,5 +1,6 @@
 import { Pencil, UserX } from 'lucide-react';
 import type { Proyectista } from '../types';
+import { formatDay } from '../../../utils/dateUtils';
 
 interface UsersTableProps {
   users: Proyectista[];
@@ -11,14 +12,8 @@ interface UsersTableProps {
   onDeactivate: (user: Proyectista) => void;
 }
 
-const formatDate = (dateStr: string) => {
-  const date = new Date(dateStr);
-  return date.toLocaleDateString('es-MX', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-};
+const formatDate = (dateStr: string) =>
+  formatDay(dateStr, { day: 'numeric', month: 'long', year: 'numeric' });
 
 const formatTime = (raw: string): string => {
   let h = 0, m = 0;

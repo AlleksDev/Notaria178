@@ -1,0 +1,45 @@
+# SITE_HOST: nombre o IP con que se entra. TLS_MODE: "internal" para la red de la
+# notaría, o un correo si SITE_HOST es un dominio público (certificado de Let's Encrypt).
+{
+	# Al entrar por IP el navegador no dice qué sitio busca.
+	default_sni {$SITE_HOST}
+	admin off
+}
+
+https://{$SITE_HOST} {
+	tls {$TLS_MODE}
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=2592000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		-Server
+	}
+
+	handle_path /api/* {
+		reverse_proxy api:8080
+	}
+
+	# Su nombre cambia con cada versión, así que se pueden guardar para siempre.
+	handle /assets/* {
+		root * /srv
+		@found file
+		header @found Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		root * /srv
+
+		# Solo se ejecuta y se consulta lo propio; Google, para los avisos opcionales.
+		header Content-Security-Policy "default-src 'self'; script-src 'self' https://www.gstatic.com; connect-src 'self' https://*.googleapis.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-src blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
+		# La página se revisa siempre, para que una versión nueva se vea enseguida.
+		header Cache-Control no-cache
+
+		try_files {path} /index.html
+		file_server
+	}
+}

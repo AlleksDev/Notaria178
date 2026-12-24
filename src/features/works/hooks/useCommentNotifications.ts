@@ -1,9 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuthStore } from '../../../store/authStore';
 import { useNotificationStore } from '../../../store/notificationStore';
-import type { WorkComment, WSMessage, CommentPayload, WSErrorPayload } from '../types';
+import { WS_URL } from '../../../config/api';
+import type { WorkComment, WSMessage, CommentPayload } from '../types';
 
-const WS_BASE_URL = 'ws://localhost:8080';
+// El token viaja como subprotocolo: en la URL quedaría escrito en los registros.
+const WS_PROTOCOL = 'notaria.token';
 
 interface UseCommentNotificationsOptions {
   workId: string | null;
@@ -28,10 +30,11 @@ export const useCommentNotifications = ({ workId, enabled = true, onNewComment }
     if (!workId || !token || !enabled) return;
 
     if (wsRef.current) {
+      wsRef.current.onclose = null;
       wsRef.current.close();
     }
 
-    const ws = new WebSocket(`${WS_BASE_URL}/ws/comments?token=${token}`);
+    const ws = new WebSocket(`${WS_URL}/ws/comments`, [WS_PROTOCOL, token]);
     wsRef.current = ws;
 
     ws.onopen = () => {
@@ -92,6 +95,8 @@ export const useCommentNotifications = ({ workId, enabled = true, onNewComment }
       clearTimeout(reconnectTimeoutRef.current);
     }
     if (wsRef.current) {
+      // Este cierre es a propósito: que no intente reconectarse.
+      wsRef.current.onclose = null;
       if (workId && wsRef.current.readyState === WebSocket.OPEN) {
         wsRef.current.send(
           JSON.stringify({

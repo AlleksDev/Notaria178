@@ -34,3 +34,19 @@ export const timeframeToDateRange = (timeframe: string): { start_date?: string; 
     end_date: end_date.toISOString(),
   };
 };
+
+/**
+ * Muestra un día sin hora (fecha límite, fecha de ingreso). Llega como medianoche UTC:
+ * con `new Date(valor)` en México se vería el día anterior.
+ */
+export const formatDay = (value: string, options: Intl.DateTimeFormatOptions): string => {
+  const [year, month, day] = value.slice(0, 10).split('-').map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString('es-MX', options);
+};
+
+/** El día de hoy en esta computadora, como YYYY-MM-DD. */
+export const today = (): string => {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+};

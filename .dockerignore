@@ -1,0 +1,6 @@
+# El .env sí entra: sus variables VITE_* terminan en la página, no son secretas.
+.git
+.vscode
+node_modules
+dist
+*.md

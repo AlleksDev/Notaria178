@@ -6,6 +6,8 @@ interface StatusChangeModalProps {
   actionWord: string;
   /** Descriptive message shown below the title */
   message: string;
+  /** Lo que le falta al trabajo, si se va a aprobar así */
+  pendingItems?: string[];
   /** Label shown inside the confirm button */
   confirmLabel: string;
   /** Whether an async action is in progress */
@@ -18,6 +20,7 @@ export const StatusChangeModal = ({
   isOpen,
   actionWord,
   message,
+  pendingItems = [],
   confirmLabel,
   isLoading = false,
   onConfirm,
@@ -48,6 +51,13 @@ export const StatusChangeModal = ({
 
         <div className="px-8 pt-5 pb-6">
           <p className="text-sm text-gray-600 leading-relaxed">{message}</p>
+          {pendingItems.length > 0 && (
+            <ul className="mt-3 max-h-48 overflow-y-auto list-disc pl-5 text-sm font-semibold text-gray-700">
+              {pendingItems.map((item, i) => (
+                <li key={i}>{item}</li>
+              ))}
+            </ul>
+          )}
         </div>
 
         {/* Buttons */}

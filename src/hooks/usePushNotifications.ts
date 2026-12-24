@@ -1,20 +1,19 @@
-import { getToken } from "firebase/messaging";
-import { messaging } from "../config/firebase";
+import { getPushMessaging, requestPushToken } from "../config/firebase";
+import { API_URL } from "../config/api";
 import axios from "axios";
-
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
 
 export const usePushNotifications = () => {
   const requestPermissionAndGetToken = async () => {
     try {
+      const messaging = await getPushMessaging();
+      if (!messaging) return;
+
       const permission = await Notification.requestPermission();
 
       if (permission === "granted") {
         console.log("[FCM] Permiso de notificaciones concedido");
 
-        const currentToken = await getToken(messaging, {
-          vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY
-        });
+        const currentToken = await requestPushToken(messaging);
 
         if (currentToken) {
           console.log("[FCM] Token obtenido:", currentToken.substring(0, 20) + "...");

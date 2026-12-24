@@ -97,6 +97,9 @@ export default function AuditHistoryPage() {
                 default: displayAction = `cambió el estado a ${newStatus.toLowerCase().replace(/_/g, ' ')}`;
             }
             targetStr = dateStr ? `el ${dateStr}` : '';
+            if (item.json_details.approved_without?.length) {
+                targetStr += ` sin: ${item.json_details.approved_without.join(', ')}`;
+            }
         } else if (item.action === 'CREATE') {
             if (item.entity === 'WORK') {
                 const folio = item.json_details?.folio ? `con Folio #${item.json_details.folio}` : '';
@@ -130,6 +133,9 @@ export default function AuditHistoryPage() {
         } else if (item.action === 'UNASSIGN') {
             displayAction = `removió de colaborador a ${item.json_details?.removed_user || 'un proyectista'}`;
             targetStr = '';
+        } else if (item.action === 'UPLOAD_FILE' || item.action === 'DELETE_FILE') {
+            displayAction = `${item.action === 'UPLOAD_FILE' ? 'subió' : 'quitó'} el archivo "${item.json_details?.document_name || ''}"`;
+            targetStr = item.json_details?.folio ? `Folio #${item.json_details.folio}` : '';
         } else if (item.action === 'ADD_ACT') {
             displayAction = `asoció acto "${item.json_details?.act_name || ''}" al trabajo`;
             targetStr = item.json_details?.folio ? `Folio #${item.json_details.folio}` : '';
@@ -178,6 +184,7 @@ export default function AuditHistoryPage() {
     if (act.includes('UPDATE') || act.includes('MODIFY') || act.includes('EDITA') || act.includes('MODIFICA')) return { tailwind: 'bg-[#f59e0b]', hex: '#f59e0b', label: 'Modificado' };
     if (act.includes('ASSIGN') || act.includes('ASIGNA') || act.includes('UNASSIGN')) return { tailwind: 'bg-[#8b5cf6]', hex: '#8b5cf6', label: 'Asignado' };
     if (act.includes('ADD_ACT') || act.includes('REMOVE_ACT')) return { tailwind: 'bg-[#06b6d4]', hex: '#06b6d4', label: 'Actos' };
+    if (act.includes('_FILE')) return { tailwind: 'bg-[#0ea5e9]', hex: '#0ea5e9', label: 'Archivos' };
     if (act.includes('ADD_REQUIREMENT') || act.includes('DELETE_REQUIREMENT')) return { tailwind: 'bg-[#6366f1]', hex: '#6366f1', label: 'Requisitos' };
     
     return { tailwind: 'bg-gray-400', hex: '#9ca3af', label: 'Otros' };

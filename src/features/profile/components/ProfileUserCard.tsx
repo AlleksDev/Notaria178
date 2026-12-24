@@ -5,6 +5,7 @@ import { RoleBadge } from './RoleBadge';
 import { StatusBadge } from './StatusBadge';
 import { ContactInfoItem } from './ContactInfoItem';
 import { updateProfile } from '../api/profileApi';
+import { formatDay } from '../../../utils/dateUtils';
 
 interface ProfileUserCardProps {
   profile: UserProfile;
@@ -20,14 +21,8 @@ const getInitials = (name: string) =>
     .substring(0, 2)
     .toUpperCase();
 
-const formatHireDate = (dateStr: string) => {
-  const d = new Date(dateStr);
-  return new Intl.DateTimeFormat('es-MX', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(d);
-};
+const formatHireDate = (dateStr: string) =>
+  formatDay(dateStr, { day: 'numeric', month: 'long', year: 'numeric' });
 
 const formatScheduleTime = (time?: string) => {
   if (!time) return '--:--';
@@ -81,6 +76,10 @@ export const ProfileUserCard = ({
   };
 
   const handleSave = async () => {
+    if (formData.password && formData.password.length < 8) {
+      setPasswordError('La contraseña debe tener al menos 8 caracteres');
+      return;
+    }
     if (formData.password && formData.password !== confirmPassword) {
       setPasswordError('Las contraseñas no coinciden');
       return;

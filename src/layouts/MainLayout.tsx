@@ -4,9 +4,8 @@ import { Sidebar } from '../components/Sidebar';
 import { useFCMListener } from '../hooks/useFCMListener';
 import { useNotificationStore } from '../store/notificationStore';
 import { useAuthStore } from '../store/authStore';
+import { API_URL } from '../config/api';
 import axios from 'axios';
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 export const MainLayout = () => {
   const { setNotifications, ensureOwner } = useNotificationStore();
