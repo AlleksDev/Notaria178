@@ -1,8 +1,9 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Lock, Pencil, Search, Trash2 } from 'lucide-react';
 import { ConfirmModal } from '../../../components/ConfirmModal';
 import { Modal, ModalButtons, ErrorNote } from '../../../components/Modal';
+import { Pagination } from '../../../components/Pagination';
 import { fieldInput, fieldLabel } from '../../../components/fieldStyles';
 import { usePermissions } from '../../../hooks/usePermissions';
 import { apiErrorMessage } from '../../../utils/apiError';
@@ -15,6 +16,9 @@ import { PlaceModal, type PlaceableWork } from '../components/PlaceModal';
 import { bookName, folioRange, longDay, num, partyName, plain, plural, shortDay } from '../format';
 import type { BookDetail, BookRow } from '../types';
 
+const PAGE = 20;
+
+type Tab = 'deeds' | 'index';
 type Dialog = 'edit' | 'close' | 'reopen' | 'delete' | null;
 
 const people = (row: BookRow) => (row.parties?.length ? row.parties.map(partyName) : [row.client_name ?? '']).join(', ');
@@ -25,8 +29,13 @@ export const BookPage = () => {
   const { isAdmin, isSuperAdmin } = usePermissions();
   const [book, setBook] = useState<BookDetail | null>(null);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<'deeds' | 'index'>('deeds');
-  const [filter, setFilter] = useState('');
+  const [params, setParams] = useSearchParams();
+  const [{ tab, filter, page }, setView] = useState(() => ({
+    tab: (params.get('ver') === 'indice' ? 'index' : 'deeds') as Tab,
+    filter: params.get('q') ?? '',
+    page: Math.max(1, Number(params.get('pagina')) || 1),
+  }));
+  const listRef = useRef<HTMLDivElement>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [seating, setSeating] = useState<PlaceableWork | null>(null);
@@ -57,6 +66,21 @@ export const BookPage = () => {
     return { seated: inBook, reserved: rows.filter((r) => !r.deed_number), shown: words.length ? inBook.filter(matches) : inBook };
   }, [book, filter]);
 
+  // Se guarda en la dirección para que, al volver de una escritura, el libro siga donde estaba.
+  const show = (changes: { tab?: Tab; filter?: string; page?: number }) => {
+    const next = { tab, filter, page: 1, ...changes };
+    setView(next);
+    setParams(
+      {
+        ...(next.tab === 'index' && { ver: 'indice' }),
+        ...(next.filter && { q: next.filter }),
+        ...(next.page > 1 && { pagina: String(next.page) }),
+      },
+      { replace: true }
+    );
+    if (changes.page) listRef.current?.scrollIntoView();
+  };
+
   const act = async (action: () => Promise<unknown>, after: () => void) => {
     setIsBusy(true);
     setError('');
@@ -86,6 +110,8 @@ export const BookPage = () => {
   const total = book.last_folio - book.first_folio + 1;
   const isClosed = !!book.closed_on;
   const isEmpty = book.rows.length === 0;
+  const pages = Math.ceil(shown.length / PAGE);
+  const from = (Math.min(page, Math.max(1, pages)) - 1) * PAGE;
 
   return (
     <div className="flex flex-col gap-6 w-full pb-8">
@@ -174,10 +200,10 @@ export const BookPage = () => {
         </section>
       )}
 
-      <div className="flex flex-wrap items-center gap-3 print:hidden">
+      <div ref={listRef} className="flex flex-wrap items-center gap-3 scroll-mt-4 print:hidden">
         <div className="flex rounded-lg overflow-hidden border border-gray-200">
           {([['deeds', `Escrituras (${num(seated.length)})`], ['index', 'Índice alfabético']] as const).map(([key, label]) => (
-            <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)} className={`px-5 py-2.5 text-sm font-medium transition-colors ${tab === key ? 'bg-[#3d3d3d] text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>
+            <button key={key} aria-pressed={tab === key} onClick={() => show({ tab: key })} className={`px-5 py-2.5 text-sm font-medium transition-colors ${tab === key ? 'bg-[#3d3d3d] text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>
               {label}
             </button>
           ))}
@@ -190,15 +216,16 @@ export const BookPage = () => {
             <label className="relative w-full sm:w-72">
               <span className="sr-only">Buscar en este libro</span>
               <Search size={16} className="absolute left-3 top-3 text-gray-400" />
-              <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Número, folio, nombre o acto" className="w-full pl-9 pr-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" />
+              <input value={filter} onChange={(e) => show({ filter: e.target.value })} placeholder="Número, folio, nombre o acto" className="w-full pl-9 pr-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" />
             </label>
           </div>
         )}
       </div>
 
       {tab === 'index' ? (
-        <BookIndex book={book} />
+        <BookIndex book={book} page={page} onPage={(to) => show({ page: to })} />
       ) : (
+        <>
         <section className="bg-white rounded-xl border border-gray-200 overflow-hidden">
           {shown.length === 0 ? (
             <p className="px-5 py-12 text-center text-sm text-gray-500">
@@ -216,9 +243,9 @@ export const BookPage = () => {
                 </tr>
               </thead>
               <tbody>
-                {shown.map((row, i) => {
+                {shown.slice(from, from + PAGE).map((row, i) => {
                   // La numeración va corrida: si se brinca un número o un folio, se avisa.
-                  const before = shown === seated && i > 0 ? seated[i - 1] : null;
+                  const before = shown === seated && from + i > 0 ? seated[from + i - 1] : null;
                   const missing = before ? gap(before, row) : '';
                   return (
                     <Fragment key={row.deed_number}>
@@ -259,6 +286,8 @@ export const BookPage = () => {
             </table>
           )}
         </section>
+        <Pagination page={from / PAGE + 1} pages={pages} onChange={(to) => show({ page: to })} />
+        </>
       )}
 
       {dialog === 'edit' && <BookFormModal books={[]} book={book} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); load(); }} />}

@@ -1,21 +1,26 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Plus, Loader2, Filter, ChevronDown } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Plus, Loader2, Filter } from 'lucide-react';
 import { KpiCards } from '../../components/KpiCards';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { CategoryAccordion } from './components/CategoryAccordion';
 import { ActListItem } from './components/ActListItem';
 import { ActFormModal } from './components/ActFormModal';
 import { GlobalSearch } from '../../components/GlobalSearch';
+import { Select } from '../../components/Select';
 import { getActsCatalog, deleteAct, toggleActStatus } from './api';
 import type { Act } from './types';
+
+const STATUS_OPTIONS = [
+  { value: 'ALL', label: 'Todos los actos' },
+  { value: 'ACTIVE', label: 'Activos' },
+  { value: 'INACTIVE', label: 'Inactivos' },
+];
 
 export const ActsCatalogPage: React.FC = () => {
   const [acts, setActs] = useState<Act[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
-  const [isStatusOpen, setIsStatusOpen] = useState(false);
-  const statusRef = useRef<HTMLDivElement>(null);
+  const [statusFilter, setStatusFilter] = useState('ALL');
 
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -24,17 +29,6 @@ export const ActsCatalogPage: React.FC = () => {
   // Confirm (delete/deactivate) modal state
   const [confirmTarget, setConfirmTarget] = useState<Act | null>(null);
   const [isConfirmLoading, setIsConfirmLoading] = useState(false);
-
-  // Close filter dropdown on outside click
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (statusRef.current && !statusRef.current.contains(e.target as Node)) {
-        setIsStatusOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
 
   const fetchCatalog = async () => {
     try {
@@ -145,8 +139,8 @@ export const ActsCatalogPage: React.FC = () => {
   return (
     <div className="flex flex-col gap-6 w-full max-w-full pb-8">
       {/* Smart search bar + global filters */}
-      <div className="flex flex-col sm:flex-row gap-4 items-center w-full">
-        <div className="flex-1 w-full max-w-[500px]">
+      <div className="flex flex-wrap justify-between gap-4 items-center w-full">
+        <div className="flex-1 min-w-full sm:min-w-72 max-w-[500px]">
           <GlobalSearch 
             placeholder="Buscar acto legal..."
             value={searchTerm}
@@ -154,40 +148,7 @@ export const ActsCatalogPage: React.FC = () => {
           />
         </div>
         
-        <div className="flex-shrink-0 sm:ml-auto">
-          {/* Status Filter Dropdown */}
-          <div className="relative" ref={statusRef}>
-            <button 
-              onClick={() => setIsStatusOpen(!isStatusOpen)}
-              className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors focus:outline-none"
-            >
-              <Filter className="w-4 h-4" />
-              <span>{statusFilter === 'ALL' ? 'Todos los actos' : statusFilter === 'ACTIVE' ? 'Activos' : 'Inactivos'}</span>
-              <ChevronDown className={`w-4 h-4 ml-1 transition-transform duration-200 ${isStatusOpen ? 'rotate-180' : ''}`} />
-            </button>
-            
-            {isStatusOpen && (
-              <div className="absolute top-full mt-2 right-0 w-48 bg-white border border-gray-100 rounded-xl shadow-lg z-50 py-1 overflow-hidden">
-                {[
-                  { value: 'ALL', label: 'Todos los actos' },
-                  { value: 'ACTIVE', label: 'Activos' },
-                  { value: 'INACTIVE', label: 'Inactivos' }
-                ].map((option) => (
-                  <button
-                    key={option.value}
-                    className={`w-full text-left px-4 py-2.5 text-sm hover:bg-gray-50 transition-colors ${statusFilter === option.value ? 'font-bold text-primary bg-primary/5' : 'text-gray-700 font-medium'}`}
-                    onClick={() => {
-                      setStatusFilter(option.value as any);
-                      setIsStatusOpen(false);
-                    }}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+        <Select look="filter" label="Estado" icon={<Filter size={16} />} options={STATUS_OPTIONS} value={statusFilter} onChange={setStatusFilter} />
       </div>
 
       {/* Title */}

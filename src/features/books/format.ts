@@ -1,5 +1,7 @@
 import type { BookKind, Party } from './types';
 
+export { plain } from '../../utils/text';
+
 export const num = (n: number) => n.toLocaleString('es-MX');
 
 export const bookName = (kind: BookKind, number: number) =>
@@ -18,9 +20,6 @@ export const partyName = (p: Party) => [p.first_names, p.last_names].filter(Bool
 
 /** Como va en el índice: por apellidos. */
 export const indexName = (p: Party) => (p.last_names ? `${p.last_names}, ${p.first_names}` : p.first_names);
-
-/** Minúsculas y sin acentos, para comparar. */
-export const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export const longDay: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' };
 export const shortDay: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short', year: 'numeric' };

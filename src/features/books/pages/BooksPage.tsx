@@ -1,25 +1,31 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Plus } from 'lucide-react';
+import { Pagination } from '../../../components/Pagination';
 import { usePermissions } from '../../../hooks/usePermissions';
 import { apiErrorMessage } from '../../../utils/apiError';
 import { searchArchive } from '../../search/api';
 import type { SearchHit } from '../../search/types';
 import { getBooks } from '../api';
+import { Bookcase, PER_SHELF } from '../components/Bookcase';
 import { BookFormModal } from '../components/BookFormModal';
 import { FolioStrip } from '../components/FolioStrip';
 import { PlaceModal } from '../components/PlaceModal';
-import { bookName, folioRange, num, plural } from '../format';
+import { bookName, num, plural } from '../format';
 import type { Book } from '../types';
 
 const SHOWN = 3;
+/** Cuatro estantes llenos. */
+const PAGE = PER_SHELF * 4;
 
 export const BooksPage = () => {
   const { isAdmin } = usePermissions();
+  const [params, setParams] = useSearchParams();
   const [books, setBooks] = useState<Book[] | null>(null);
   const [toSeat, setToSeat] = useState<SearchHit[]>([]);
   const [toSeatTotal, setToSeatTotal] = useState(0);
   const [showsAll, setShowsAll] = useState(false);
+  const [seatPage, setSeatPage] = useState(1);
   const [error, setError] = useState('');
   const [isOpening, setIsOpening] = useState(false);
   const [seating, setSeating] = useState<SearchHit | null>(null);
@@ -44,9 +50,14 @@ export const BooksPage = () => {
     load();
   }, [load]);
 
+  const seatPages = Math.ceil(toSeat.length / PAGE);
+  const seatFrom = (Math.min(seatPage, Math.max(1, seatPages)) - 1) * PAGE;
   const open = books?.filter((b) => !b.closed_on) ?? [];
-  // Como en el librero: del más antiguo al más reciente.
-  const closed = books?.filter((b) => b.closed_on).reverse() ?? [];
+  const closed = books?.filter((b) => b.closed_on) ?? [];
+  const pages = Math.ceil(closed.length / PAGE);
+  const page = Math.min(Math.max(1, Number(params.get('pagina')) || 1), Math.max(1, pages));
+  // Primero los más recientes; ya en el librero van en su orden, de izquierda a derecha.
+  const onShelves = closed.slice((page - 1) * PAGE, page * PAGE).reverse();
 
   return (
     <div className="flex flex-col gap-8 w-full pb-8">
@@ -83,7 +94,7 @@ export const BooksPage = () => {
             {toSeatTotal === 1 ? 'Una escritura aprobada espera su lugar' : `${num(toSeatTotal)} escrituras aprobadas esperan su lugar`}
           </h2>
           <ul className="mt-3 divide-y divide-gray-100">
-            {(showsAll ? toSeat : toSeat.slice(0, SHOWN)).map((hit) => (
+            {(showsAll ? toSeat.slice(seatFrom, seatFrom + PAGE) : toSeat.slice(0, SHOWN)).map((hit) => (
               <li key={hit.id} className="flex items-center gap-4 py-3">
                 <Link to={`/works/${hit.id}`} className="flex-1 min-w-0 group">
                   <span className="block text-sm font-semibold text-gray-800 truncate group-hover:text-primary">{hit.client_name}</span>
@@ -97,8 +108,9 @@ export const BooksPage = () => {
               </li>
             ))}
           </ul>
+          {showsAll && <Pagination page={seatFrom / PAGE + 1} pages={seatPages} onChange={setSeatPage} />}
           {toSeat.length > SHOWN && (
-            <button onClick={() => setShowsAll(!showsAll)} className="mt-2 text-sm font-medium text-primary hover:underline">
+            <button onClick={() => { setShowsAll(!showsAll); setSeatPage(1); }} className="mt-2 text-sm font-medium text-primary hover:underline">
               {showsAll ? 'Ver menos' : toSeatTotal > toSeat.length ? `Ver las ${num(toSeat.length)} más recientes` : `Ver las ${num(toSeatTotal)}`}
             </button>
           )}
@@ -117,22 +129,10 @@ export const BooksPage = () => {
       {closed.length > 0 && (
         <section aria-labelledby="closed-books">
           <h2 id="closed-books" className="mb-4 text-sm font-bold text-gray-500">Cerrados</h2>
-          <ul className="shelf">
-            {closed.map((book) => (
-              <li key={book.id}>
-                <Link
-                  to={`/libros/${book.id}`}
-                  className={`spine ${book.kind === 'SPECIAL' ? 'spine-special' : ''}`}
-                  aria-label={`${bookName(book.kind, book.number)}, folios ${folioRange(book.first_folio, book.last_folio)}, ${plural(book.seated, 'escritura', 'escrituras')}`}
-                  title={book.first_deed && book.last_deed ? `Escrituras ${num(book.first_deed)} a ${num(book.last_deed)}` : undefined}
-                >
-                  <span className="spine-kind">{book.kind === 'SPECIAL' ? 'Especial' : 'Libro'}</span>
-                  <span className="spine-number">{book.number}</span>
-                  <span className="spine-folios">{folioRange(book.first_folio, book.last_folio)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <Bookcase books={onShelves} />
+          <div className="mt-6">
+            <Pagination page={page} pages={pages} onChange={(to) => setParams(to > 1 ? { pagina: String(to) } : {})} />
+          </div>
         </section>
       )}
 

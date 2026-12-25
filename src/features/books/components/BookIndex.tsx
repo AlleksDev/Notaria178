@@ -1,13 +1,22 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Printer } from 'lucide-react';
+import { Pagination } from '../../../components/Pagination';
 import { NOTARIA_NAME } from '../../../config/brand';
 import { formatDay } from '../../../utils/dateUtils';
 import { bookName, folioRange, indexName, num, plain, shortDay } from '../format';
 import type { BookDetail } from '../types';
 
+const PAGE = 20;
+
+interface BookIndexProps {
+  book: BookDetail;
+  page: number;
+  onPage: (page: number) => void;
+}
+
 /** Índice del libro por apellidos de los comparecientes (Ley del Notariado, art. 146). */
-export const BookIndex = ({ book }: { book: BookDetail }) => {
+export const BookIndex = ({ book, page, onPage }: BookIndexProps) => {
   const { entries, hidden } = useMemo(() => {
     const seated = book.rows.filter((r) => r.deed_number);
     const list = seated
@@ -21,7 +30,11 @@ export const BookIndex = ({ book }: { book: BookDetail }) => {
     return { entries: list, hidden: seated.filter((r) => r.restricted).length };
   }, [book]);
 
+  const pages = Math.ceil(entries.length / PAGE);
+  const from = (Math.min(page, Math.max(1, pages)) - 1) * PAGE;
+
   return (
+    <>
     <section className="bg-white rounded-xl border border-gray-200 overflow-hidden print:border-0 print:rounded-none">
       <div className="hidden print:block pb-4">
         <p className="text-lg font-bold">Índice del {bookName(book.kind, book.number).toLowerCase()}</p>
@@ -55,11 +68,13 @@ export const BookIndex = ({ book }: { book: BookDetail }) => {
               {entries.map(({ name, role, row }, i) => {
                 const letter = plain(name).charAt(0).toUpperCase();
                 const isFirst = i === 0 || plain(entries[i - 1].name).charAt(0).toUpperCase() !== letter;
+                // En pantalla va por páginas; impreso sale completo.
+                const isOnPage = i >= from && i < from + PAGE;
                 return (
-                  <tr key={i} className={`break-inside-avoid ${isFirst && i > 0 ? 'border-t border-gray-200' : ''}`}>
+                  <tr key={i} className={`break-inside-avoid ${isOnPage ? '' : 'hidden print:table-row'} ${isFirst && i > 0 ? 'border-t border-gray-200' : ''}`}>
                     <td className="px-5 print:px-2 py-2.5 print:py-1">
                       <span className="flex items-baseline gap-3">
-                        <span className="w-4 flex-shrink-0 font-bold text-primary">{isFirst ? letter : ''}</span>
+                        <span className="w-4 flex-shrink-0 font-bold text-primary">{isFirst ? letter : i === from && <span className="print:hidden">{letter}</span>}</span>
                         <span>
                           <Link to={`/works/${row.work_id}`} className="font-medium text-gray-800 hover:text-primary hover:underline">{name}</Link>
                           {role && <span className="text-gray-500"> · {role}</span>}
@@ -78,5 +93,7 @@ export const BookIndex = ({ book }: { book: BookDetail }) => {
         </div>
       )}
     </section>
+    <Pagination page={from / PAGE + 1} pages={pages} onChange={onPage} />
+    </>
   );
 };

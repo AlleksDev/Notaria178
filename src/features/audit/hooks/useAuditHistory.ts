@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { auditApi } from '../api/auditApi';
+import { timeframeToDateRange } from '../../../utils/dateUtils';
 import type { PaginatedAuditLogs, AuditMetricsResponse } from '../types';
 
 export type AuditTab = 'usuarios' | 'trabajos' | 'libros';
@@ -15,6 +16,8 @@ interface UseAuditHistoryReturn {
   setPage: (page: number) => void;
   activeTab: AuditTab;
   setActiveTab: (tab: AuditTab) => void;
+  timeframe: string;
+  setTimeframe: (timeframe: string) => void;
   searchTerm: string;
   setSearchTerm: (term: string) => void;
   fetchData: () => Promise<void>;
@@ -24,6 +27,7 @@ interface UseAuditHistoryReturn {
 export const useAuditHistory = (itemsPerPage: number = 20): UseAuditHistoryReturn => {
   const [activeTab, setActiveTab] = useState<AuditTab>('usuarios');
   const [page, setPage] = useState<number>(1);
+  const [timeframe, setTimeframe] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState<string>('');
   
   const [timelineData, setTimelineData] = useState<PaginatedAuditLogs | null>(null);
@@ -38,6 +42,11 @@ export const useAuditHistory = (itemsPerPage: number = 20): UseAuditHistoryRetur
     setPage(1);
   }, []);
 
+  const handleSetTimeframe = useCallback((value: string) => {
+    setTimeframe(value);
+    setPage(1);
+  }, []);
+
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     setError(null);
@@ -46,10 +55,11 @@ export const useAuditHistory = (itemsPerPage: number = 20): UseAuditHistoryRetur
       const offset = (validPage - 1) * itemsPerPage;
 
       const entityFilter = ENTITIES[activeTab];
+      const range = timeframeToDateRange(timeframe);
       
       const [timeline, metrics] = await Promise.all([
-        auditApi.getTimelineActivity({ limit: itemsPerPage, offset, entity: entityFilter }),
-        auditApi.getAuditMetrics()
+        auditApi.getTimelineActivity({ limit: itemsPerPage, offset, entity: entityFilter, ...range }),
+        auditApi.getAuditMetrics(range.start_date, range.end_date)
       ]);
 
       setTimelineData(timeline);
@@ -60,7 +70,7 @@ export const useAuditHistory = (itemsPerPage: number = 20): UseAuditHistoryRetur
     } finally {
       setIsLoading(false);
     }
-  }, [page, itemsPerPage, activeTab]);
+  }, [page, itemsPerPage, activeTab, timeframe]);
 
   useEffect(() => {
     fetchData();
@@ -77,6 +87,8 @@ export const useAuditHistory = (itemsPerPage: number = 20): UseAuditHistoryRetur
     setPage,
     activeTab,
     setActiveTab: handleSetActiveTab,
+    timeframe,
+    setTimeframe: handleSetTimeframe,
     searchTerm,
     setSearchTerm,
     fetchData,

@@ -3,6 +3,7 @@ import { X, Loader2, FolderOpen, AlignLeft, Plus } from 'lucide-react';
 import { isAxiosError } from 'axios';
 import { createAct, updateAct } from '../api';
 import type { CreateActRequest, Act } from '../types';
+import { Select } from '../../../components/Select';
 
 interface ActFormModalProps {
   isOpen: boolean;
@@ -200,19 +201,17 @@ export const ActFormModal: React.FC<ActFormModalProps> = ({
               
               {!isCreatingCategory ? (
                 <div className="flex flex-col gap-3">
-                  <select
+                  <Select
+                    label="Categoría"
+                    options={existingCategories.map((c) => ({ value: c, label: c }))}
                     value={category}
-                    onChange={(e) => {
-                      setCategory(e.target.value);
+                    placeholder="Selecciona una categoría"
+                    invalid={!!errors.category}
+                    onChange={(val) => {
+                      setCategory(val);
                       clearField('category');
                     }}
-                    className={`${inputBase} ${errors.category ? inputErr : inputOk} appearance-none cursor-pointer`}
-                  >
-                    <option value="" disabled>Selecciona una categoría existente...</option>
-                    {existingCategories.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
+                  />
                   
                   <button
                     type="button"

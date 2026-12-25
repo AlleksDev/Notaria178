@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
-import { X, Loader2, Clock, Eye, EyeOff, ChevronDown } from 'lucide-react';
+import { X, Loader2, Clock, Eye, EyeOff } from 'lucide-react';
 import { isAxiosError } from 'axios';
 import { updateUser } from '../api/usersApi';
 import type { Proyectista, UpdateProyectistaRequest } from '../types';
 import { usePermissions } from '../../../hooks/usePermissions';
+import { Select } from '../../../components/Select';
 
 interface EditUserModalProps {
   isOpen: boolean;
@@ -290,47 +291,31 @@ export const EditUserModal = ({
           {/* ROL + ESTADO */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5 mb-5">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">
+              <label htmlFor="edit-user-role" className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">
                 Rol
               </label>
-              <div className="relative">
-                <select
-                  value={form.role}
-                  onChange={(e) => updateField('role', e.target.value)}
-                  disabled={isEditingSelf}
-                  className={`${inputBase} ${inputOk} appearance-none pr-8 ${isEditingSelf ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
-                >
-                  {roleOptions.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="absolute right-0 top-3 w-4 h-4 text-gray-400 pointer-events-none" />
-              </div>
+              <Select
+                id="edit-user-role"
+                options={roleOptions}
+                value={form.role}
+                disabled={isEditingSelf}
+                onChange={(val) => updateField('role', val)}
+              />
               {isEditingSelf && (
                 <p className="mt-1 text-xs text-gray-400">No puedes cambiar tu propio rol</p>
               )}
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">
+              <label htmlFor="edit-user-status" className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">
                 Estado
               </label>
-              <div className="relative">
-                <select
-                  value={form.status}
-                  onChange={(e) => updateField('status', e.target.value)}
-                  disabled={isEditingSelf}
-                  className={`${inputBase} ${inputOk} appearance-none pr-8 ${isEditingSelf ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
-                >
-                  {STATUS_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="absolute right-0 top-3 w-4 h-4 text-gray-400 pointer-events-none" />
-              </div>
+              <Select
+                id="edit-user-status"
+                options={STATUS_OPTIONS}
+                value={form.status}
+                disabled={isEditingSelf}
+                onChange={(val) => updateField('status', val)}
+              />
               {isEditingSelf && (
                 <p className="mt-1 text-xs text-gray-400">No puedes cambiar tu propio estado</p>
               )}

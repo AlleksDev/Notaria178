@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   X,
   Loader2,
-  ChevronDown,
   Search,
   Plus,
   Upload,
@@ -30,6 +29,7 @@ import type { Client, CreateClientRequest } from '../../clients/types';
 import type { Act } from '../../acts/types';
 import type { Proyectista } from '../../users/types';
 import type { Branch } from '../../branches/types';
+import { Select } from '../../../components/Select';
 
 const getInitials = (name: string) => {
   const parts = name.trim().split(' ').filter(Boolean);
@@ -561,29 +561,20 @@ export const CreateWorkModal = ({
 
           {/* ══════ OFICINA ═══════ */}
           <div className="mb-6">
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">
+            <label htmlFor="work-branch" className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">
               Oficina <span className="text-red-500">*</span>
             </label>
-            <div className="relative">
-              <select
-                value={branchId}
-                onChange={(e) => {
-                  setBranchId(e.target.value);
-                  clearField('branch');
-                }}
-                className={`${inputBase} appearance-none cursor-pointer pr-8 ${
-                  errors.branch ? inputErr : inputOk
-                }`}
-              >
-                <option value="">Selecciona una oficina</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="absolute right-0 top-3 w-4 h-4 text-gray-400 pointer-events-none" />
-            </div>
+            <Select
+              id="work-branch"
+              options={branches.map((b) => ({ value: b.id, label: b.name }))}
+              value={branchId}
+              placeholder="Selecciona una oficina"
+              invalid={!!errors.branch}
+              onChange={(val) => {
+                setBranchId(val);
+                clearField('branch');
+              }}
+            />
             {errors.branch && (
               <p className="mt-1 text-xs text-red-500">{errors.branch}</p>
             )}
@@ -595,22 +586,15 @@ export const CreateWorkModal = ({
               <label htmlFor="work-book" className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">
                 Libro
               </label>
-              <div className="relative">
-                <select
-                  id="work-book"
-                  value={bookId}
-                  onChange={(e) => setBookId(e.target.value)}
-                  className={`${inputBase} appearance-none cursor-pointer pr-8 ${inputOk}`}
-                >
-                  <option value="">Sin libro por ahora</option>
-                  {openBooks.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {bookName(b.kind, b.number)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="absolute right-0 top-3 w-4 h-4 text-gray-400 pointer-events-none" />
-              </div>
+              <Select
+                id="work-book"
+                options={[
+                  { value: '', label: 'Sin libro por ahora' },
+                  ...openBooks.map((b) => ({ value: b.id, label: bookName(b.kind, b.number) })),
+                ]}
+                value={bookId}
+                onChange={setBookId}
+              />
             </div>
           )}
 

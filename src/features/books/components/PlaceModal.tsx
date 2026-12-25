@@ -8,6 +8,7 @@ import { today } from '../../../utils/dateUtils';
 import { getBooks, getNextPlace, placeWork } from '../api';
 import { bookName, num, plural } from '../format';
 import type { Book, BookEntry, NextPlace } from '../types';
+import { Select } from '../../../components/Select';
 
 export interface PlaceableWork {
   id: string;
@@ -152,13 +153,12 @@ export const PlaceModal = ({ work, cancelLabel, onClose, onSaved }: PlaceModalPr
         <form onSubmit={submit}>
           <div className="mb-6">
             <label htmlFor="place-book" className={fieldLabel}>Libro</label>
-            <select id="place-book" value={bookId} onChange={(e) => setBookId(e.target.value)} className={`${fieldInput} cursor-pointer`}>
-              {books.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {bookName(b.kind, b.number)} — folios {num(b.first_folio)} a {num(b.last_folio)}
-                </option>
-              ))}
-            </select>
+            <Select
+              id="place-book"
+              options={books.map((b) => ({ value: b.id, label: bookName(b.kind, b.number), hint: `folios ${num(b.first_folio)} a ${num(b.last_folio)}` }))}
+              value={bookId}
+              onChange={setBookId}
+            />
           </div>
 
           {isAdmin && !mustSeat && (
