@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { X, Loader2, Clock, Eye, EyeOff, ChevronDown } from 'lucide-react';
+import { X, Loader2, Clock, Eye, EyeOff } from 'lucide-react';
 import { isAxiosError } from 'axios';
 import { createUser } from '../api/usersApi';
 import type { CreateProyectistaRequest } from '../types';
@@ -7,6 +7,7 @@ import { getBranches } from '../../branches/api/branchesApi';
 import type { Branch } from '../../branches/types';
 import { usePermissions } from '../../../hooks/usePermissions';
 import { useAuthStore } from '../../../store/authStore';
+import { Select } from '../../../components/Select';
 
 interface CreateUserModalProps {
   isOpen: boolean;
@@ -296,57 +297,34 @@ export const CreateUserModal = ({
           {/* ROL + OFICINA - 2 columns */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5 mb-5">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">
+              <label htmlFor="new-user-role" className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">
                 Rol <span className="text-red-500">*</span>
               </label>
-              <div className="relative">
-                <select
-                  value={form.role}
-                  onChange={(e) => updateField('role', e.target.value)}
-                  className={`${inputBase} bg-transparent appearance-none cursor-pointer pr-8 ${
-                    errors.role ? inputErr : inputOk
-                  }`}
-                >
-                  {roleOptions.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="absolute right-0 top-3 w-4 h-4 text-gray-400 pointer-events-none" />
-              </div>
+              <Select
+                id="new-user-role"
+                options={roleOptions}
+                value={form.role}
+                invalid={!!errors.role}
+                onChange={(val) => updateField('role', val)}
+              />
               {errors.role && (
                 <p className="mt-1 text-xs text-red-500">{errors.role}</p>
               )}
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">
+              <label htmlFor="new-user-branch" className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">
                 Oficina <span className="text-red-500">*</span>
               </label>
-              <div className="relative">
-                <select
-                  value={form.branch_id || ''}
-                  onChange={(e) => updateField('branch_id', e.target.value)}
-                  disabled={isLoadingBranches}
-                  className={`${inputBase} bg-transparent appearance-none cursor-pointer pr-8 disabled:opacity-50 ${
-                    errors.branch_id ? inputErr : inputOk
-                  }`}
-                >
-                  <option value="">Selecciona una oficina</option>
-                  {branches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-                {isLoadingBranches ? (
-                  <div className="absolute right-0 top-2.5">
-                    <Loader2 className="w-4 h-4 text-gray-400 animate-spin" />
-                  </div>
-                ) : (
-                  <ChevronDown className="absolute right-0 top-3 w-4 h-4 text-gray-400 pointer-events-none" />
-                )}
-              </div>
+              <Select
+                id="new-user-branch"
+                options={branches.map((b) => ({ value: b.id, label: b.name }))}
+                value={form.branch_id || ''}
+                placeholder="Selecciona una oficina"
+                invalid={!!errors.branch_id}
+                isLoading={isLoadingBranches}
+                disabled={isLoadingBranches}
+                onChange={(val) => updateField('branch_id', val)}
+              />
               {errors.branch_id && (
                 <p className="mt-1 text-xs text-red-500">{errors.branch_id}</p>
               )}

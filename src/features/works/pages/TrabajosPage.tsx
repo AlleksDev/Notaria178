@@ -2,11 +2,10 @@ import { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Plus,
-  ChevronLeft,
-  ChevronRight,
 } from 'lucide-react';
 import { GlobalSearch } from '../../../components/GlobalSearch';
 import { GlobalFilters } from '../../../components/GlobalFilters';
+import { Pagination } from '../../../components/Pagination';
 import { WorkCard } from '../../../components/WorkCard';
 import { CreateWorkModal } from '../components/CreateWorkModal';
 import { useWorks } from '../hooks/useWorks';
@@ -165,16 +164,15 @@ export const TrabajosPage = () => {
     refetchStats();
   }, [refetch, refetchStats]);
 
-  // Pagination
-  const hasMore = total === ITEMS_PER_PAGE;
-  const totalPages = hasMore ? currentPage + 1 : currentPage;
-  const pageNumbers = Array.from({ length: totalPages }, (_, i) => i + 1);
+  const pages = Math.ceil(total / ITEMS_PER_PAGE);
+  // Si la página en la que se estaba deja de existir, se pasa a la última que sí hay.
+  if (!isLoading && pages > 0 && currentPage > pages) setCurrentPage(pages);
 
   return (
     <div className="flex flex-col gap-6 w-full max-w-full pb-8">
       {/* Smart search bar + global filters */}
-      <div className="flex flex-col sm:flex-row gap-4 items-center w-full">
-        <div className="flex-1 w-full max-w-[500px]">
+      <div className="flex flex-wrap justify-between gap-4 items-center w-full">
+        <div className="flex-1 min-w-full sm:min-w-72 max-w-[500px]">
           <GlobalSearch
             placeholder="Buscar por número, cliente o proyectista"
             value={searchTerm}
@@ -184,7 +182,7 @@ export const TrabajosPage = () => {
             }}
           />
         </div>
-        <div className="flex-shrink-0 sm:ml-auto">
+        <div>
           <GlobalFilters
             branchId={branchId}
             timeframe={timeframe}
@@ -315,40 +313,7 @@ export const TrabajosPage = () => {
         </div>
       )}
 
-      {/* Pagination */}
-      {works.length > 0 && (
-        <div className="flex items-center justify-center gap-2">
-          <button
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-            disabled={currentPage === 1}
-            className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-          >
-            <ChevronLeft size={18} />
-          </button>
-
-          {pageNumbers.map((page) => (
-            <button
-              key={page}
-              onClick={() => setCurrentPage(page)}
-              className={`w-9 h-9 rounded-lg text-sm font-medium transition-colors ${
-                page === currentPage
-                  ? 'bg-primary text-white'
-                  : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              {page}
-            </button>
-          ))}
-
-          <button
-            onClick={() => setCurrentPage((p) => p + 1)}
-            disabled={!hasMore}
-            className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-          >
-            <ChevronRight size={18} />
-          </button>
-        </div>
-      )}
+      <Pagination page={currentPage} pages={pages} onChange={setCurrentPage} disabled={isLoading} />
 
       {/* Create Work Modal */}
       <CreateWorkModal

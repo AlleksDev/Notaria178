@@ -1,9 +1,12 @@
 import React, { useCallback } from 'react';
-import { Filter, Clock, ChevronLeft, ChevronRight, Loader2, Globe, ChevronDown } from 'lucide-react';
+import { Calendar, Clock, Loader2 } from 'lucide-react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LabelList } from 'recharts';
 import { useAuditHistory } from '../hooks/useAuditHistory';
 import type { AuditLogAction } from '../types';
 import { GlobalSearch } from '../../../components/GlobalSearch';
+import { Pagination } from '../../../components/Pagination';
+import { Select } from '../../../components/Select';
+import { TIMEFRAME_OPTIONS } from '../../../components/timeframes';
 import { usePermissions } from '../../../hooks/usePermissions';
 import { describeBookAction } from '../bookActions';
 
@@ -58,7 +61,7 @@ export default function AuditHistoryPage() {
   const { isAdmin } = usePermissions();
   const { 
     timelineData, metricsData, isLoading, error, 
-    page, setPage, activeTab, setActiveTab, totalPages
+    page, setPage, activeTab, setActiveTab, timeframe, setTimeframe, totalPages
   } = useAuditHistory(10);
 
   const handleSearch = useCallback((_term: string) => {
@@ -261,15 +264,6 @@ export default function AuditHistoryPage() {
         <div className="flex-1 w-full max-w-[500px]">
           <GlobalSearch onSearch={handleSearch} />
         </div>
-        {isAdmin && (
-          <div className="flex-shrink-0 sm:ml-auto flex items-center gap-3">
-            <button className="flex items-center gap-2 px-4 py-2 bg-white border border-primary/30 rounded-lg text-sm font-medium text-primary hover:bg-primary/5 transition-colors focus:outline-none whitespace-nowrap h-10">
-              <Globe className="w-4 h-4" />
-              <span>Vista global</span>
-              <ChevronDown className="w-4 h-4 ml-1 opacity-70" />
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Title & Divider */}
@@ -316,11 +310,7 @@ export default function AuditHistoryPage() {
           )}
         </div>
         
-        <div className="relative">
-          <button className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors">
-            <Filter size={16} /> Filtrar
-          </button>
-        </div>
+        <Select look="filter" label="Periodo" icon={<Calendar size={16} />} options={TIMEFRAME_OPTIONS} value={timeframe} onChange={setTimeframe} />
       </div>
 
       {/* Main Grid Layout */}
@@ -378,55 +368,8 @@ export default function AuditHistoryPage() {
                 </div>
               ))}
 
-            {/* Pagination */}
-            <div className="flex justify-center items-center gap-1.5 pt-4 pb-12">
-              <button 
-                onClick={() => setPage(Math.max(1, page - 1))}
-                disabled={page === 1 || isLoading}
-                className="p-2 border border-gray-200 bg-white rounded-md text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition-colors shadow-sm disabled:opacity-50 disabled:hover:bg-white"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              
-              {/* Simple pagination generation */}
-              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                const pageNum = i + 1; // Simplified 1-5 navigation
-                return (
-                  <button 
-                    key={pageNum}
-                    onClick={() => setPage(pageNum)}
-                    className={`w-8 h-8 flex items-center justify-center rounded-md text-sm font-medium transition-colors ${
-                      page === pageNum 
-                        ? 'bg-[#740A03] text-white shadow-sm' 
-                        : 'bg-transparent text-gray-600 hover:bg-black/5'
-                    }`}
-                  >
-                    {pageNum}
-                  </button>
-                );
-              })}
-              
-              {totalPages > 5 && (
-                <>
-                  <div className="px-1 text-gray-400">...</div>
-                  <button 
-                    onClick={() => setPage(totalPages)}
-                    className={`w-8 h-8 flex items-center justify-center rounded-md text-sm font-medium transition-colors ${
-                      page === totalPages ? 'bg-[#740A03] text-white shadow-sm' : 'bg-transparent text-gray-600 hover:bg-black/5'
-                    }`}
-                  >
-                    {totalPages}
-                  </button>
-                </>
-              )}
-
-              <button 
-                onClick={() => setPage(Math.min(totalPages, page + 1))}
-                disabled={page === totalPages || isLoading}
-                className="p-2 border border-gray-200 bg-white rounded-md text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition-colors shadow-sm disabled:opacity-50 disabled:hover:bg-white"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
+            <div className="pt-4 pb-12">
+              <Pagination page={page} pages={totalPages} onChange={setPage} disabled={isLoading} />
             </div>
           </div>
 

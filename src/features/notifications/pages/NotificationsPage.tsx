@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Filter, CheckCheck } from 'lucide-react';
@@ -7,7 +7,18 @@ import { useAuthStore } from '../../../store/authStore';
 import { NotificationItem } from '../components/NotificationItem';
 import { GlobalSearch } from '../../../components/GlobalSearch';
 import { GlobalFilters } from '../../../components/GlobalFilters';
+import { Pagination } from '../../../components/Pagination';
+import { Select } from '../../../components/Select';
 import { API_URL } from '../../../config/api';
+
+const PAGE = 20;
+
+const TYPE_OPTIONS = [
+  { value: '', label: 'Todos los tipos' },
+  { value: 'NEW_COMMENT', label: 'Nuevos comentarios' },
+  { value: 'STATUS_CHANGE', label: 'Cambios de estado' },
+  { value: 'ASSIGNMENT', label: 'Asignaciones' },
+];
 
 export const NotificationsPage = () => {
   const [loading, setLoading] = useState(true);
@@ -17,23 +28,11 @@ export const NotificationsPage = () => {
   const [typeFilter, setTypeFilter] = useState('');
   const [timeframe, setTimeframe] = useState('month');
   const [sort, setSort] = useState('desc');
-  const [showFilterMenu, setShowFilterMenu] = useState(false);
-  const filterRef = useRef<HTMLDivElement>(null);
+  const [turned, setTurned] = useState({ view: '', page: 1 });
 
   const { token } = useAuthStore();
   const { notifications, mergeNotifications, markAsRead, markAllAsRead } = useNotificationStore();
   const navigate = useNavigate();
-
-  // Cerrar menú de filtros al hacer clic fuera
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (filterRef.current && !filterRef.current.contains(event.target as Node)) {
-        setShowFilterMenu(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   // Cargar notificaciones al montar
   useEffect(() => {
@@ -191,17 +190,22 @@ export const NotificationsPage = () => {
     );
   };
 
+  // Al cambiar cualquier filtro se vuelve a la primera página.
+  const view = [searchTerm, statusFilter, typeFilter, timeframe, sort].join('|');
+  const pages = Math.ceil(sortedNotifications.length / PAGE);
+  const page = turned.view === view ? Math.max(1, Math.min(turned.page, pages)) : 1;
+
   return (
     <div className="flex flex-col gap-6 w-full max-w-full pb-8">
       {/* Search and global filters */}
-      <div className="flex flex-col sm:flex-row gap-4 items-center w-full">
-        <div className="flex-1 w-full max-w-[500px]">
+      <div className="flex flex-wrap justify-between gap-4 items-center w-full">
+        <div className="flex-1 min-w-full sm:min-w-72 max-w-[500px]">
           <GlobalSearch
             placeholder="Buscar en notificaciones..."
             onSearch={handleSearch}
           />
         </div>
-        <div className="flex-shrink-0 sm:ml-auto">
+        <div>
           <GlobalFilters
             branchId=""
             timeframe={timeframe}
@@ -262,75 +266,7 @@ export const NotificationsPage = () => {
           </button>
         </div>
 
-        {/* Filter dropdown */}
-        <div className="relative" ref={filterRef}>
-          <button
-            onClick={() => setShowFilterMenu(!showFilterMenu)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors"
-          >
-            <Filter size={16} />
-            Filtrar por tipo
-          </button>
-          {showFilterMenu && (
-            <div className="absolute top-full mt-2 left-0 w-56 bg-white border border-gray-100 rounded-xl shadow-lg z-50 py-1 overflow-hidden">
-              <p className="px-4 py-2 text-xs font-bold text-gray-400 uppercase tracking-wider">
-                Tipo de notificación
-              </p>
-              <button
-                className={`w-full text-left px-4 py-2.5 text-sm hover:bg-gray-50 transition-colors ${
-                  typeFilter === ''
-                    ? 'font-bold text-primary bg-primary/5'
-                    : 'text-gray-700 font-medium'
-                }`}
-                onClick={() => {
-                  setTypeFilter('');
-                  setShowFilterMenu(false);
-                }}
-              >
-                Todas
-              </button>
-              <button
-                className={`w-full text-left px-4 py-2.5 text-sm hover:bg-gray-50 transition-colors ${
-                  typeFilter === 'NEW_COMMENT'
-                    ? 'font-bold text-primary bg-primary/5'
-                    : 'text-gray-700 font-medium'
-                }`}
-                onClick={() => {
-                  setTypeFilter('NEW_COMMENT');
-                  setShowFilterMenu(false);
-                }}
-              >
-                Nuevos comentarios
-              </button>
-              <button
-                className={`w-full text-left px-4 py-2.5 text-sm hover:bg-gray-50 transition-colors ${
-                  typeFilter === 'STATUS_CHANGE'
-                    ? 'font-bold text-primary bg-primary/5'
-                    : 'text-gray-700 font-medium'
-                }`}
-                onClick={() => {
-                  setTypeFilter('STATUS_CHANGE');
-                  setShowFilterMenu(false);
-                }}
-              >
-                Cambios de estado
-              </button>
-              <button
-                className={`w-full text-left px-4 py-2.5 text-sm hover:bg-gray-50 transition-colors ${
-                  typeFilter === 'ASSIGNMENT'
-                    ? 'font-bold text-primary bg-primary/5'
-                    : 'text-gray-700 font-medium'
-                }`}
-                onClick={() => {
-                  setTypeFilter('ASSIGNMENT');
-                  setShowFilterMenu(false);
-                }}
-              >
-                Asignaciones
-              </button>
-            </div>
-          )}
-        </div>
+        <Select look="filter" label="Tipo de notificación" icon={<Filter size={16} />} options={TYPE_OPTIONS} value={typeFilter} onChange={setTypeFilter} />
 
         {/* Botón marcar todas como leídas */}
         {stats.unread > 0 && (
@@ -366,7 +302,7 @@ export const NotificationsPage = () => {
         renderEmptyState()
       ) : (
         <div className="flex flex-col gap-3">
-          {sortedNotifications.map((notification: Notification) => (
+          {sortedNotifications.slice((page - 1) * PAGE, page * PAGE).map((notification: Notification) => (
             <NotificationItem
               key={notification.id}
               notification={notification}
@@ -375,6 +311,8 @@ export const NotificationsPage = () => {
           ))}
         </div>
       )}
+
+      {!error && !loading && <Pagination page={page} pages={pages} onChange={(to) => setTurned({ view, page: to })} />}
     </div>
   );
 };

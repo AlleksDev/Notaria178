@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { FileText, KeyRound, Search, X } from 'lucide-react';
+import { BookOpen, FileText, KeyRound, Search, X } from 'lucide-react';
 import { DocumentViewer } from '../../../components/DocumentViewer';
+import { Pagination } from '../../../components/Pagination';
+import { Select } from '../../../components/Select';
 import { usePermissions } from '../../../hooks/usePermissions';
 import { apiErrorMessage } from '../../../utils/apiError';
 import { getBooks } from '../../books/api';
@@ -11,13 +13,14 @@ import { STATUS_LABELS } from '../../works/status';
 import { requestSearchAccess, searchArchive } from '../api';
 import { AccessModal } from '../components/AccessModal';
 import { Excerpt, Highlight } from '../components/Highlight';
+import { SearchStart } from '../components/SearchStart';
 import type { SearchExcerpt, SearchHit, SearchResult, SearchScope, SearchWhere } from '../types';
 
-const PLACES: { key: SearchWhere; label: string }[] = [
-  { key: 'all', label: 'Todo' },
-  { key: 'folio', label: 'Folio o número' },
-  { key: 'names', label: 'Personas' },
-  { key: 'text', label: 'Dentro de los documentos' },
+const PLACES: { key: SearchWhere; label: string; example: string }[] = [
+  { key: 'all', label: 'Todo', example: 'Un folio, un nombre o una palabra del documento' },
+  { key: 'folio', label: 'Folio o número', example: 'Por ejemplo, 154' },
+  { key: 'names', label: 'Personas', example: 'Por ejemplo, garcia lopez' },
+  { key: 'text', label: 'Dentro de los documentos', example: 'Por ejemplo, "servidumbre de paso"' },
 ];
 
 const PAGE = 20;
@@ -29,6 +32,7 @@ export const SearchPage = () => {
   const query = params.get('q') ?? '';
   const place = (PLACES.find((p) => p.key === params.get('en'))?.key ?? 'all') as SearchWhere;
   const bookId = params.get('libro') ?? '';
+  const page = Math.max(1, Number(params.get('pagina')) || 1);
 
   const [text, setText] = useState(query);
   const [books, setBooks] = useState<Book[]>([]);
@@ -39,6 +43,7 @@ export const SearchPage = () => {
   const [showsAccess, setShowsAccess] = useState(false);
   const [viewing, setViewing] = useState<SearchExcerpt | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     getBooks().then(setBooks).catch(() => setBooks([]));
@@ -58,9 +63,10 @@ export const SearchPage = () => {
       q: query,
       in: place,
       limit: PAGE,
+      offset: (page - 1) * PAGE,
       ...(bookId === NO_BOOK ? { no_book: true } : bookId ? { book_id: bookId } : {}),
     }),
-    [query, place, bookId]
+    [query, place, bookId, page]
   );
 
   useEffect(() => {
@@ -88,24 +94,17 @@ export const SearchPage = () => {
     return () => controller.abort();
   }, [request]);
 
-  const go = (changes: { q?: string; en?: string; libro?: string }) => {
+  // Cualquier cambio en lo que se busca vuelve a la primera página.
+  const go = (changes: { q?: string; en?: string; libro?: string; pagina?: string }) => {
     const next = { q: text.trim(), en: place as string, libro: bookId, ...changes };
     setParams(
       Object.fromEntries(Object.entries(next).filter(([key, value]) => value && !(key === 'en' && value === 'all')))
     );
   };
 
-  const loadMore = async () => {
-    if (!result) return;
-    setIsSearching(true);
-    try {
-      const more = await searchArchive({ ...request, offset: result.data.length });
-      setResult({ ...result, data: [...result.data, ...more.data] });
-    } catch (err) {
-      setError(apiErrorMessage(err, 'No se pudieron cargar más resultados.'));
-    } finally {
-      setIsSearching(false);
-    }
+  const turnPage = (to: number) => {
+    go({ q: query, pagina: to > 1 ? String(to) : '' });
+    resultsRef.current?.scrollIntoView();
   };
 
   const askAccess = async () => {
@@ -150,7 +149,7 @@ export const SearchPage = () => {
               onChange={(e) => setText(e.target.value)}
               maxLength={200}
               autoFocus
-              placeholder="Un folio, un nombre o una palabra del documento"
+              placeholder={PLACES.find((p) => p.key === place)?.example}
               className="w-full h-14 pl-12 pr-12 bg-white border border-gray-300 rounded-xl text-base text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
             />
             {text && (
@@ -171,7 +170,7 @@ export const SearchPage = () => {
           <button type="submit" className="h-14 px-7 rounded-xl bg-primary text-white font-semibold hover:bg-primary-hover transition-colors">Buscar</button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Dónde buscar">
             {PLACES.map(({ key, label }) => (
               <button
@@ -185,14 +184,18 @@ export const SearchPage = () => {
               </button>
             ))}
           </div>
-          <label className="flex items-center gap-2 text-sm text-gray-500">
-            Libro
-            <select value={bookId} onChange={(e) => go({ libro: e.target.value })} className="px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-700 cursor-pointer focus:outline-none focus:border-primary">
-              <option value="">Todos</option>
-              <option value={NO_BOOK}>Sin libro</option>
-              {books.map((b) => <option key={b.id} value={b.id}>{bookName(b.kind, b.number)}</option>)}
-            </select>
-          </label>
+          <Select
+            look="filter"
+            label="Libro"
+            icon={<BookOpen size={16} />}
+            options={[
+              { value: '', label: 'Todos los libros' },
+              { value: NO_BOOK, label: 'Sin libro' },
+              ...books.map((b) => ({ value: b.id, label: bookName(b.kind, b.number) })),
+            ]}
+            value={bookId}
+            onChange={(val) => go({ libro: val })}
+          />
         </div>
       </form>
 
@@ -210,25 +213,17 @@ export const SearchPage = () => {
       {error && <p role="alert" className="p-4 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg">{error}</p>}
 
       {!query && (
-        <div className="py-10 text-sm text-gray-500">
-          <p className="font-semibold text-gray-700">Puedes escribirlo como lo recuerdes:</p>
-          <ul className="mt-3 space-y-2">
-            {[
-              ['folio 154', 'la escritura que ocupa ese folio'],
-              ['garcia lopez', 'sin acentos y en cualquier orden'],
-              ['"servidumbre de paso"', 'esa frase exacta, aunque el PDF esté escaneado'],
-            ].map(([example, meaning]) => (
-              <li key={example} className="flex flex-wrap items-baseline gap-x-3">
-                <span className="font-semibold text-gray-700">{example}</span>
-                <span>{meaning}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <SearchStart
+          place={place}
+          onPick={(picked) => {
+            go({ en: picked });
+            inputRef.current?.focus();
+          }}
+        />
       )}
 
       {query && result && (
-        <section aria-live="polite" className={`transition-opacity ${isSearching ? 'opacity-50' : ''}`}>
+        <section ref={resultsRef} aria-live="polite" className={`scroll-mt-4 transition-opacity ${isSearching ? 'opacity-50' : ''}`}>
           <p className="mb-3 text-sm text-gray-500">
             {result.total === 0 ? (
               <>No encontré «{query}»{chosenBook && ` en el ${bookName(chosenBook.kind, chosenBook.number).toLowerCase()}`}.</>
@@ -244,11 +239,9 @@ export const SearchPage = () => {
           <ul className="flex flex-col gap-3">
             {result.data.map((hit) => <Hit key={hit.id} hit={hit} words={words} onOpen={setViewing} />)}
           </ul>
-          {result.data.length < result.total && (
-            <button onClick={loadMore} disabled={isSearching} className="block mx-auto mt-6 px-6 py-2.5 rounded-lg border border-gray-300 bg-white text-sm font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50">
-              Ver más
-            </button>
-          )}
+          <div className="mt-6">
+            <Pagination page={page} pages={Math.ceil(result.total / PAGE)} onChange={turnPage} disabled={isSearching} />
+          </div>
         </section>
       )}
       {query && !result && isSearching && <p className="py-10 text-center text-sm text-gray-400">Buscando…</p>}

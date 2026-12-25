@@ -1,12 +1,12 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import {
   Plus,
   Filter,
-  ChevronLeft,
-  ChevronRight,
 } from 'lucide-react';
 import { GlobalSearch } from '../../../components/GlobalSearch';
 import { GlobalFilters } from '../../../components/GlobalFilters';
+import { Pagination } from '../../../components/Pagination';
+import { Select } from '../../../components/Select';
 import { ConfirmModal } from '../../../components/ConfirmModal';
 import { KpiCards } from '../../../components/KpiCards';
 import { UsersTable } from '../components/UsersTable';
@@ -31,7 +31,7 @@ const ROLE_FILTER_OPTIONS = [
 ];
 
 const STATUS_FILTER_OPTIONS = [
-  { value: '', label: 'Todos' },
+  { value: '', label: 'Cualquier estado' },
   { value: 'ACTIVE', label: 'Activos' },
   { value: 'INACTIVE', label: 'Inactivos' },
 ];
@@ -47,22 +47,6 @@ export const ProyectistasPage = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<Proyectista | null>(null);
-  const [showFilterMenu, setShowFilterMenu] = useState(false);
-  const filterRef = useRef<HTMLDivElement>(null);
-
-  // Close filter menu on outside click
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        filterRef.current &&
-        !filterRef.current.contains(event.target as Node)
-      ) {
-        setShowFilterMenu(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   // Stats
   const {
@@ -157,25 +141,21 @@ export const ProyectistasPage = () => {
     }
   };
 
-  // Pagination logic
-  const hasMore = total === ITEMS_PER_PAGE;
-  const totalPages = hasMore ? currentPage + 1 : currentPage;
-  const pageNumbers = Array.from(
-    { length: totalPages },
-    (_, i) => i + 1
-  );
+  const pages = Math.ceil(total / ITEMS_PER_PAGE);
+  // Si la página en la que se estaba deja de existir, se pasa a la última que sí hay.
+  if (!isLoading && pages > 0 && currentPage > pages) setCurrentPage(pages);
 
   return (
     <div className="flex flex-col gap-6 w-full max-w-full pb-8">
       {/* Search and global filters */}
-      <div className="flex flex-col sm:flex-row gap-4 items-center w-full">
-        <div className="flex-1 w-full max-w-[500px]">
+      <div className="flex flex-wrap justify-between gap-4 items-center w-full">
+        <div className="flex-1 min-w-full sm:min-w-72 max-w-[500px]">
           <GlobalSearch
             placeholder="Buscar proyectista..."
             onSearch={handleSearch}
           />
         </div>
-        <div className="flex-shrink-0 sm:ml-auto">
+        <div>
           <GlobalFilters
             branchId={branchId}
             timeframe={timeframe}
@@ -217,61 +197,18 @@ export const ProyectistasPage = () => {
           </button>
         </div>
 
-        {/* Filter dropdown */}
-        <div className="relative" ref={filterRef}>
-          <button
-            onClick={() => setShowFilterMenu(!showFilterMenu)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors"
-          >
-            <Filter size={16} />
-            Filtrar
-          </button>
-          {showFilterMenu && (
-            <div className="absolute top-full mt-2 left-0 w-52 bg-white border border-gray-100 rounded-xl shadow-lg z-50 py-1 overflow-hidden">
-              <p className="px-4 py-2 text-xs font-bold text-gray-400 uppercase tracking-wider">
-                Por rol
-              </p>
-              {ROLE_FILTER_OPTIONS.map((opt) => (
-                <button
-                  key={`role-${opt.value}`}
-                  className={`w-full text-left px-4 py-2.5 text-sm hover:bg-gray-50 transition-colors ${
-                    roleFilter === opt.value
-                      ? 'font-bold text-primary bg-primary/5'
-                      : 'text-gray-700 font-medium'
-                  }`}
-                  onClick={() => {
-                    setRoleFilter(opt.value);
-                    setCurrentPage(1);
-                    setShowFilterMenu(false);
-                  }}
-                >
-                  {opt.label}
-                </button>
-              ))}
-              <hr className="my-1 border-gray-100" />
-              <p className="px-4 py-2 text-xs font-bold text-gray-400 uppercase tracking-wider">
-                Por estado
-              </p>
-              {STATUS_FILTER_OPTIONS.map((opt) => (
-                <button
-                  key={`status-${opt.value}`}
-                  className={`w-full text-left px-4 py-2.5 text-sm hover:bg-gray-50 transition-colors ${
-                    statusFilter === opt.value
-                      ? 'font-bold text-primary bg-primary/5'
-                      : 'text-gray-700 font-medium'
-                  }`}
-                  onClick={() => {
-                    setStatusFilter(opt.value);
-                    setCurrentPage(1);
-                    setShowFilterMenu(false);
-                  }}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <Select
+          look="filter"
+          label="Rol"
+          icon={<Filter size={16} />}
+          options={ROLE_FILTER_OPTIONS}
+          value={roleFilter}
+          onChange={(val) => {
+            setRoleFilter(val);
+            setCurrentPage(1);
+          }}
+        />
+        <Select look="filter" label="Estado" options={STATUS_FILTER_OPTIONS} value={statusFilter} onChange={handleStatusTab} />
 
         <div className="ml-auto">
           <RestrictedButton
@@ -304,40 +241,7 @@ export const ProyectistasPage = () => {
         onDeactivate={handleDeactivate}
       />
 
-      {/* Pagination */}
-      {users.length > 0 && (
-        <div className="flex items-center justify-center gap-2">
-          <button
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-            disabled={currentPage === 1}
-            className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-          >
-            <ChevronLeft size={18} />
-          </button>
-
-          {pageNumbers.map((page) => (
-            <button
-              key={page}
-              onClick={() => setCurrentPage(page)}
-              className={`w-9 h-9 rounded-lg text-sm font-medium transition-colors ${
-                page === currentPage
-                  ? 'bg-primary text-white'
-                  : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              {page}
-            </button>
-          ))}
-
-          <button
-            onClick={() => setCurrentPage((p) => p + 1)}
-            disabled={!hasMore}
-            className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-          >
-            <ChevronRight size={18} />
-          </button>
-        </div>
-      )}
+      <Pagination page={currentPage} pages={pages} onChange={setCurrentPage} disabled={isLoading} />
 
       {/* Create modal */}
       <CreateUserModal
